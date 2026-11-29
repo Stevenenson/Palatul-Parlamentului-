@@ -1,5 +1,5 @@
 import { live, useTour } from '../state/tour'
-import { LAST_STOP, STOP_LIST as STOPS } from '../content/stops'
+import { LAST_STOP, STOP_LIST as STOPS, TODAY_STOP } from '../content/stops'
 
 /**
  * Directorul leagă scroll-ul nativ al paginii de poziția din tur.
@@ -61,6 +61,9 @@ function tFromScroll(y: number): number {
   return LAST_STOP
 }
 
+/** The stop an address points to: its anchor, or today's city when it has none. */
+const stopOrToday = (stop: number | null) => stop ?? TODAY_STOP
+
 function stopFromHash(): number | null {
   const id = decodeURIComponent(window.location.hash.slice(1))
   if (!id) return null
@@ -69,7 +72,8 @@ function stopFromHash(): number | null {
 }
 
 function hashUrl(stop: number) {
-  const hash = stop === 0 ? '' : `#${STOPS[stop].id}`
+  // Today's city is where the page opens, so it needs no anchor; every other stop has one.
+  const hash = stop === TODAY_STOP ? '' : `#${STOPS[stop].id}`
   return window.location.pathname + window.location.search + hash
 }
 
@@ -81,7 +85,7 @@ function sync() {
   const state = useTour.getState()
   if (state.stop !== stop || state.settled !== settled) state.set({ stop, settled })
   // Scroll-ul doar corectează adresa curentă; intrări noi în istoric fac numai salturile explicite.
-  if (settled && live.flightTo === null && stopFromHash() !== (stop === 0 ? null : stop)) {
+  if (settled && live.flightTo === null && stopOrToday(stopFromHash()) !== stop) {
     window.history.replaceState(null, '', hashUrl(stop))
   }
 }
@@ -178,7 +182,7 @@ type GoOptions = {
 export function goToStop(index: number, options: GoOptions = {}) {
   const i = clampStop(index)
   if (sections.length === 0) measure()
-  if (options.push && stopFromHash() !== (i === 0 ? null : i)) {
+  if (options.push && stopOrToday(stopFromHash()) !== i) {
     window.history.pushState(null, '', hashUrl(i))
   }
   if (options.focus) {
@@ -209,9 +213,10 @@ export function initDirector(): () => void {
   live.debug = new URLSearchParams(window.location.search).has('debug')
   measure()
 
-  // Link direct către o sală: pornim de acolo, fără zbor și fără să ștergem ancora din adresă.
-  const initial = stopFromHash()
-  if (initial !== null && initial > 0) window.scrollTo(0, sections[initial].top)
+  // Link direct către o sală: pornim de acolo, fără zbor și fără să ștergem ancora din adresă. Without an
+  // anchor the page opens on today's city, below the time journey, so scrolling up goes back in time.
+  const initial = stopOrToday(stopFromHash())
+  if (initial > 0) window.scrollTo(0, sections[initial].top)
   sync()
   live.t = live.tTarget
   lastY = window.scrollY
@@ -279,7 +284,7 @@ export function initDirector(): () => void {
     else if (event.key === ' ' && !isControl(event.target)) step = event.shiftKey ? -1 : 1
     else if (event.key === 'Home') {
       event.preventDefault()
-      goToStop(0)
+      goToStop(TODAY_STOP)
       return
     } else if (event.key === 'End') {
       cancelTween()
@@ -327,7 +332,7 @@ export function initDirector(): () => void {
       live.skipPop = false
       return
     }
-    const i = stopFromHash() ?? 0
+    const i = stopOrToday(stopFromHash())
     travel(i, sections[i].top)
   }
 

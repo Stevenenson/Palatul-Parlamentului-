@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import type { RoomSpec } from '../content/rooms'
-import { LAST_STOP, PALACE_STOP, STOP_LIST, type StopInfo } from '../content/stops'
+import { LAST_STOP, PALACE_STOP, STOP_LIST, type StopInfo, TODAY_STOP } from '../content/stops'
 
 export type Pose = { position: Vector3; target: Vector3; fov: number }
 export type Stop = StopInfo & { pose: Pose }
@@ -21,12 +21,23 @@ function roomPose(room: RoomSpec): Pose {
 const CITY: Pose = { position: v(-1080, 700, 1500), target: v(60, 20, 40), fov: 30 }
 const EXTERIOR: Pose = { position: v(-380, 123, 627), target: v(0, 27, 8), fov: 30 }
 const MAP: Pose = { position: v(-320, 430, 500), target: v(0, 10, 20), fov: 30 }
+/** Before 1984: closer and lower than today's city, over the Uranus streets, towards the monastery hill. */
+const PAST: Pose = { position: v(-760, 520, 1060), target: v(170, 12, 60), fov: 30 }
+/** The building site: between the two, the cleared hill and the palace rising in the middle. */
+const SITE: Pose = { position: v(-640, 420, 900), target: v(70, 8, 40), fov: 30 }
+
+const POSE_OF: Partial<Record<StopInfo['kind'], Pose>> = { past: PAST, site: SITE, city: CITY, map: MAP }
 
 /** Opririle turului, cu poziția camerei pe fiecare. */
 export const STOPS: Stop[] = STOP_LIST.map((info) => ({
   ...info,
-  pose: info.room ? roomPose(info.room) : info.kind === 'map' ? MAP : info.kind === 'city' ? CITY : EXTERIOR,
+  pose: info.room ? roomPose(info.room) : (POSE_OF[info.kind] ?? EXTERIOR),
 }))
+
+/** The time of the scene: 0 before 1984 (first stop), 1 today (from the city stop on). */
+export function eraAt(t: number): number {
+  return TODAY_STOP > 0 ? MathUtils.clamp(t / TODAY_STOP, 0, 1) : 1
+}
 
 export const makePose = (): Pose => ({ position: new Vector3(), target: new Vector3(), fov: 30 })
 
@@ -71,7 +82,7 @@ export function solidAt(t: number): number {
 
 /** 1 = macheta orașului e ridicată (prima oprire), 0 = retrasă în hârtie (de la palat încolo). */
 export function cityAt(t: number): number {
-  return 1 - MathUtils.smoothstep(t, 0.18, PALACE_STOP - 0.12)
+  return 1 - MathUtils.smoothstep(t, TODAY_STOP + 0.18, PALACE_STOP - 0.12)
 }
 
 /** 0..1: cât de mult suntem în modul hartă. */
@@ -98,6 +109,8 @@ export function fovForAspect(fov: number, aspect: number): number {
  * verticala ecranului până la fațadă, cu catedrala în spatele palatului.
  */
 const CITY_NARROW: Pose = { position: v(-285, 545, 1010), target: v(-20, 10, 20), fov: 30 }
+const PAST_NARROW: Pose = { position: v(-230, 560, 900), target: v(280, 12, 120), fov: 30 }
+const SITE_NARROW: Pose = { position: v(-280, 540, 930), target: v(90, 14, 30), fov: 30 }
 
 export type CityFrame = 'wide' | 'narrow' | 'none'
 
@@ -107,8 +120,13 @@ export type CityFrame = 'wide' | 'narrow' | 'none'
  * zborurile pleacă din ea și ajung în ea fără salturi.
  */
 export function setCityFrame(frame: CityFrame) {
-  const stop = STOPS.find((candidate) => candidate.kind === 'city')
-  if (stop) stop.pose = frame === 'narrow' ? CITY_NARROW : frame === 'none' ? EXTERIOR : CITY
+  const narrow = frame === 'narrow'
+  for (const stop of STOPS) {
+    // Without the city's data there is no old neighbourhood either: the first stops show the palace.
+    if (stop.kind === 'city') stop.pose = narrow ? CITY_NARROW : frame === 'none' ? EXTERIOR : CITY
+    if (stop.kind === 'past') stop.pose = narrow ? PAST_NARROW : frame === 'none' ? EXTERIOR : PAST
+    if (stop.kind === 'site') stop.pose = narrow ? SITE_NARROW : frame === 'none' ? EXTERIOR : SITE
+  }
 }
 
 /** Același prag ca în CSS (`@media (max-width: 760px)`): sub el, panoul de text stă jos. */

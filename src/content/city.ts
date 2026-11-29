@@ -14,6 +14,8 @@ export type CityLabel = {
   phone?: boolean
   /** Locul etichetei în cadrul de telefon, dacă cel obișnuit iese din el. */
   phoneAt?: [x: number, y: number, z: number]
+  /** When the place is shown: today (the default) or before 1984, in the time journey. */
+  era?: 'today' | 'past'
 }
 
 export const CITY_LABELS: CityLabel[] = [
@@ -23,6 +25,21 @@ export const CITY_LABELS: CityLabel[] = [
   { id: 'academie', name: 'Romanian Academy', at: [-563, 44, -5] },
   { id: 'dambovita', name: 'Dâmbovița River', at: [455, 0, 565] },
 ]
+
+/**
+ * Places before 1984, named on the 1911 city plan; positions from `scripts/trace-uranus.mjs` (the
+ * `marks` in `uranus.json`), heights above the old ground. Antim Monastery still stands.
+ */
+export const PAST_LABELS: CityLabel[] = [
+  { id: 'manastirea', name: 'Mihai Vodă Monastery', at: [517, 34, 230], phone: true, era: 'past' },
+  { id: 'str-uranus', name: 'Uranus Street', at: [250, 10, -81], phone: true, era: 'past' },
+  { id: 'arsenal', name: 'Arsenal Hill', at: [60, 24, 40], phone: true, era: 'past' },
+  { id: 'antim', name: 'Antim Monastery', at: [-102, 14, 539], era: 'past' },
+  { id: 'piata', name: 'Vegetable market', at: [-30, 8, 1182], era: 'past' },
+]
+
+/** Every label on the model, today's first. */
+export const ALL_LABELS = [...CITY_LABELS, ...PAST_LABELS]
 
 /** Axa compoziției: de la treptele fațadei, prin Piața Constituției, pe Bulevardul Unirii spre est. */
 export const UNIRII_AXIS = { from: [0, 132] as const, to: [-5, 1420] as const }

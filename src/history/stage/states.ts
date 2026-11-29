@@ -24,13 +24,13 @@ export const POSES: Pose[] = [
   // Începutul paginii: palatul întreg, ca în tur.
   pose(v(-400, 150, 640), v(0, 24, 4)),
   // I. Dealul de dinainte: Dealul Arsenalului și, spre nord, pintenul cu mănăstirea, dinspre sud-est.
-  pose(v(60, 290, 650), v(445, 6, 140)),
+  pose(v(95, 290, 710), v(480, 6, 200)),
   // II. Cutremurul și concursul: conturul viitoarei clădiri, aproape de plan.
   pose(v(-150, 470, 330), v(0, -9, 10)),
   // III. Piatra de temelie: terasele, mai de jos.
   pose(v(-420, 200, 560), v(0, -6, 40)),
   // IV. Demolările: ca un plan, de sus, cu terasele și drumul bisericii spre est.
-  pose(v(230, 1420, 600), v(245, -6, 215)),
+  pose(v(256, 1420, 642), v(271, -6, 257)),
   // V. Șantierul: trei sferturi, cât să se vadă clădirea crescând.
   pose(v(-430, 190, 600), v(0, 26, 0)),
   // VI. După revoluție: fațada, de jos, din axul bulevardului.

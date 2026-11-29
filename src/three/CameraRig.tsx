@@ -10,6 +10,7 @@ import {
   STOPS,
   blendPose,
   cityAt,
+  eraAt,
   fovForAspect,
   framingAt,
   liftBetween,
@@ -32,7 +33,16 @@ const PHI_MAX = 1.5
 const FAR = 4200
 const FAR_CITY = 9000
 
-type Flight = { to: number; from: number; k: number; lift: number; solid: number; map: number; city: number }
+type Flight = {
+  to: number
+  from: number
+  k: number
+  lift: number
+  solid: number
+  map: number
+  city: number
+  era: number
+}
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const smooth = (x: number) => x * x * (3 - 2 * x)
@@ -260,6 +270,7 @@ export function CameraRig() {
           solid: live.solid,
           map: live.map,
           city: live.city,
+          era: live.era,
         }
         // Poziția de plecare conține deja rotirea utilizatorului.
         r.yaw = r.pitch = r.sway = r.lookYaw = r.lookPitch = 0
@@ -272,6 +283,7 @@ export function CameraRig() {
       live.solid = MathUtils.lerp(flight.solid, solidAt(flight.to), e)
       live.map = MathUtils.lerp(flight.map, mapAt(flight.to), e)
       live.city = MathUtils.lerp(flight.city, cityAt(flight.to), e)
+      live.era = MathUtils.lerp(flight.era, eraAt(flight.to), e)
       if (flight.k >= 1) {
         live.t = flight.to
         live.flightTo = null
@@ -285,6 +297,7 @@ export function CameraRig() {
       live.solid = solidAt(live.t)
       live.map = mapAt(live.t)
       live.city = cityAt(live.t)
+      live.era = eraAt(live.t)
     }
 
     // 2. Rotirea făcută de utilizator, valabilă doar cât stăm pe o oprire.
@@ -303,7 +316,7 @@ export function CameraRig() {
 
     // Macheta se leagănă încet până când utilizatorul o apucă prima dată.
     const swayOn =
-      atStop && (stop.kind === 'exterior' || stop.kind === 'city') && !instant && !live.debug && !useTour.getState().hasOrbited
+      atStop && stop.kind !== 'room' && stop.kind !== 'map' && !instant && !live.debug && !useTour.getState().hasOrbited
     r.sway = MathUtils.damp(r.sway, swayOn ? 1 : 0, 3, dt)
     const sway = Math.sin(state.clock.elapsedTime * 0.22) * 0.2 * r.sway
 

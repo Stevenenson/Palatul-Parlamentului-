@@ -1,15 +1,16 @@
 import { create } from 'zustand'
 import { ROOMS } from '../content/rooms'
+import { TODAY_STOP } from '../content/stops'
 
 /**
  * Valori care se schimbă la fiecare cadru. Stau în afara React ca să nu
  * redeseneze interfața la fiecare pixel de scroll; scena le citește în `useFrame`.
  */
 export const live = {
-  /** Poziția în tur cerută de scroll: 0 = orașul, 1 = palatul, apoi sălile, ultima = harta. */
-  tTarget: 0,
+  /** Poziția în tur cerută de scroll: 0 = before 1984, 1 = the building site, 2 = today's city, then the palace, the halls, the map. */
+  tTarget: TODAY_STOP,
   /** Aceeași poziție, netezită; după ea se mișcă efectiv camera. */
-  t: 0,
+  t: TODAY_STOP,
   /** Oprirea spre care zboară camera după un salt (click pe pin, meniu), altfel `null`. */
   flightTo: null as number | null,
   /** Carcasa palatului: 1 opacă, 0 transparentă. */
@@ -18,6 +19,8 @@ export const live = {
   map: 0,
   /** Macheta orașului: 1 în prima oprire, 0 de la palat încolo. */
   city: 1,
+  /** The time of the scene: 0 before 1984, 0.5 the building site, 1 today. The page opens on today. */
+  era: 1,
   /** Macheta orașului s-a încărcat și s-a ridicat; scripturile de capturi așteaptă după ea. */
   cityReady: false,
   /** Datele orașului nu au putut fi descărcate: prima oprire arată doar palatul. */
@@ -60,6 +63,8 @@ type TourState = {
   hoverRoom: number | null
   /** Sala a cărei vedere reală 360° e deschisă (indice în `ROOMS`), altfel `null`. */
   real: number | null
+  /** The red plan of what was built, laid over the old neighbourhood (the button in the time journey). */
+  built: boolean
   /** Starea scenei 3D: se încarcă, desenează, sau nu a putut porni (fără WebGL, eroare). */
   scene: 'loading' | 'ready' | 'failed'
 }
@@ -74,7 +79,7 @@ type TourStore = TourState & {
 export const wrapIndex = (position: number, count: number) => ((position % count) + count) % count
 
 export const useTour = create<TourStore>((set) => ({
-  stop: 0,
+  stop: TODAY_STOP,
   settled: true,
   flying: false,
   hasOrbited: false,
@@ -83,6 +88,7 @@ export const useTour = create<TourStore>((set) => ({
   paused: false,
   hoverRoom: null,
   real: null,
+  built: false,
   scene: 'loading',
   set: (patch) => set(patch),
   stepRecording: (room, direction) =>

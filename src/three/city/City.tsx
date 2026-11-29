@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type Fog, MathUtils, Vector3 } from 'three'
-import { CITY_LABELS } from '../../content/city'
-import { loadCityData } from '../../state/cityData'
+import { ALL_LABELS } from '../../content/city'
+import { loadCityData, loadPastData } from '../../state/cityData'
 import { cityLabelElements } from '../../state/cityLabels'
-import { live } from '../../state/tour'
+import { live, useTour } from '../../state/tour'
 import { NARROW_WIDTH } from '../poses'
 import { PALACE } from '../palace/massing'
 import { type City as CityModel, buildCity } from './buildCity'
+import { type OldCity, buildOldCity } from './buildOldCity'
+import { newerAt, newerTest } from './era'
 
 /** Ceața scenei: aproape de palat ca până acum, mult mai departe cât se vede orașul. */
 const FOG_NEAR = [1100, 2700]
@@ -16,7 +18,7 @@ const FOG_FAR = [2700, 7200]
 const anchor = new Vector3()
 
 /** Ce am scris ultima dată în fiecare etichetă, ca să nu atingem pagina când nimic nu s-a mișcat. */
-const drawn = CITY_LABELS.map(() => ({ x: -1, y: -1, opacity: -1, side: 'right' as 'left' | 'right' }))
+const drawn = ALL_LABELS.map(() => ({ x: -1, y: -1, opacity: -1, side: 'right' as 'left' | 'right' }))
 
 function hideLabel(el: HTMLElement, i: number) {
   if (drawn[i].opacity === 0) return
@@ -32,6 +34,10 @@ function hideLabel(el: HTMLElement, i: number) {
  */
 export function City() {
   const [city, setCity] = useState<CityModel | null>(null)
+  const [old, setOld] = useState<OldCity | null>(null)
+  const gl = useThree((state) => state.gl)
+  /** The red plan of what was built: 0..1, eased towards the button's state. */
+  const plan = useRef(0)
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
   const scene = useThree((state) => state.scene)
@@ -42,11 +48,17 @@ export function City() {
   useEffect(() => {
     let cancelled = false
     let built: CityModel | null = null
-    loadCityData()
-      .then((data) => {
+    let past: OldCity | null = null
+    // The old neighbourhood is optional: without it, the time journey shows today's city.
+    Promise.all([loadCityData(), loadPastData().catch(() => null)])
+      .then(([data, before]) => {
         if (cancelled) return
-        built = buildCity(data)
+        built = buildCity(data, before ? newerTest(before) : null)
         setCity(built)
+        if (before) {
+          past = buildOldCity(before)
+          setOld(past)
+        }
       })
       // Fără datele orașului, prima oprire arată palatul, ca la oprirea următoare.
       .catch(() => {
@@ -55,6 +67,7 @@ export function City() {
     return () => {
       cancelled = true
       built?.dispose()
+      past?.dispose()
     }
   }, [])
 
@@ -81,19 +94,28 @@ export function City() {
       const instant = live.reducedMotion || live.debug
       grown.current = instant ? 1 : Math.min(1, grown.current + Math.min(delta, 0.1) / 1.4)
       const rise = MathUtils.smootherstep(grown.current, 0, 1)
-      city.update(live.city * rise)
+      // Only over the old neighbourhood: once it is gone, the plan has nothing to compare with.
+      const wanted = useTour.getState().built && live.era < 0.3 ? 1 : 0
+      plan.current = instant ? wanted : MathUtils.damp(plan.current, wanted, 7, Math.min(delta, 0.1))
+      if (Math.abs(plan.current - wanted) < 0.002) plan.current = wanted
+      city.update(live.city * rise, old ? newerAt(live.era) : 1, plan.current)
+      if (old && old.update(live.city * rise, live.era)) gl.shadowMap.needsUpdate = true
       if (grown.current >= 1 && !live.cityReady) live.cityReady = true
     }
 
     const shown = city ? MathUtils.smoothstep(live.city * grown.current, 0.75, 1) : 0
     const narrow = size.width <= NARROW_WIDTH
-    // Sub titlu, orașul trece pe sub un văl de hârtie (`.hero--city::before`): acolo etichetele se sting.
+    // Sub titlu, orașul trece pe sub un văl de hârtie (`.cityveil`): acolo etichetele se sting.
     const top = Math.min(size.height * 0.46, 420) * 0.78
-    for (let i = 0; i < CITY_LABELS.length; i++) {
-      const label = CITY_LABELS[i]
+    // Today's places fade in as the journey reaches today; the old ones only before the demolitions.
+    const today = MathUtils.smoothstep(live.era, 0.85, 1)
+    const before = old ? 1 - MathUtils.smoothstep(live.era, 0.04, 0.28) : 0
+    for (let i = 0; i < ALL_LABELS.length; i++) {
+      const label = ALL_LABELS[i]
       const el = cityLabelElements[i]
       if (!el) continue
-      if (shown < 0.02 || (narrow && !label.phone)) {
+      const when = label.era === 'past' ? before : today
+      if (shown * when < 0.02 || (narrow && !label.phone)) {
         hideLabel(el, i)
         continue
       }
@@ -104,7 +126,7 @@ export function City() {
       // Spre marginile ecranului și spre titlu, eticheta se stinge treptat, nu dispare dintr-odată.
       const edge = MathUtils.smoothstep(Math.min(x, size.width - x), 6, 30)
       const veil = MathUtils.smoothstep(y, top - 12, top + 18) * MathUtils.smoothstep(size.height - y, 8, 32)
-      const opacity = shown * edge * veil
+      const opacity = shown * when * edge * veil
       if (opacity < 0.02) {
         hideLabel(el, i)
         continue
@@ -131,5 +153,10 @@ export function City() {
     }
   })
 
-  return city ? <primitive object={city.group} /> : null
+  return (
+    <>
+      {city && <primitive object={city.group} />}
+      {old && <primitive object={old.group} />}
+    </>
+  )
 }

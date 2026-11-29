@@ -1,10 +1,10 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect } from 'react'
 import { ROOMS } from './content/rooms'
 import { initDirector } from './scroll/director'
-import { loadCityData } from './state/cityData'
+import { loadCityData, loadPastData } from './state/cityData'
 import { useTour } from './state/tour'
 import { Footer } from './ui/Footer'
-import { Hero, PalaceSection } from './ui/Hero'
+import { Hero, PalaceSection, PastSection, SiteSection } from './ui/Hero'
 import { Meander } from './ui/Meander'
 import { MapSection } from './ui/MapSection'
 import { RealRoom } from './ui/RealRoom'
@@ -21,12 +21,16 @@ const Scene = lazy(() => import('./three/Scene').then((module) => ({ default: mo
 const WEBGL = hasWebGL()
 
 // Macheta orașului e primul lucru de pe ecran: datele ei pornesc odată cu scena, nu după ea.
-if (WEBGL) loadCityData().catch(() => {})
+if (WEBGL) {
+  loadCityData().catch(() => {})
+  loadPastData().catch(() => {})
+}
 
 export function App() {
   const scene = useTour((s) => s.scene)
 
-  useEffect(() => initDirector(), [])
+  // Before the first paint: the page opens on today's city, below the time journey, without a jump.
+  useLayoutEffect(() => initDirector(), [])
   useEffect(() => {
     if (!WEBGL) useTour.getState().set({ scene: 'failed' })
   }, [])
@@ -52,7 +56,10 @@ export function App() {
           </p>
         )}
       </div>
+      <div className="cityveil" aria-hidden="true" />
       <main id="continut">
+        <PastSection />
+        <SiteSection />
         <Hero />
         <PalaceSection />
         {ROOMS.map((room, i) => (

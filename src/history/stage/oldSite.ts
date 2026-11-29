@@ -26,19 +26,19 @@ import { FOOTPRINT } from './rise'
  * Sapienței, iar pintenul dispare după ea.
  *
  * Axele: fațada principală privește spre est (+Z), deci +X e nordul. Locul de azi al bisericii
- * vine din OpenStreetMap (biserica „Sfântul Ierarh Nicolae” – Mihai Vodă), iar locul vechi e la
- * 289 m spre vest de el, cum spun sursele. Forma dealurilor e schematică, nu măsurată.
+ * vine din OpenStreetMap (biserica „Sfântul Ierarh Nicolae” – Mihai Vodă). The old place is the
+ * monastery on the 1911 city plan, tied to the model by `scripts/trace-uranus.mjs`: about 210 m in a
+ * straight line from the new one (the sources give 289 m for the move). Forma dealurilor e
+ * schematică, nu măsurată. The same model serves the tour's time journey (`three/city/buildOldCity.ts`).
  */
 
 const GROUND = PALACE.ground
 const HEIGHT = 18
 
 const MAIN = { x: 10, z: 0, sx: 95, sz: 85, peak: 1 }
-/** Unde a ajuns biserica (strada Sapienței, din OpenStreetMap) și unde stătea: 289 m mai la vest. */
+/** Where the church went (Sapienței Street, from OpenStreetMap) and where it stood (the 1911 plan). */
 const TO = new Vector3(483, GROUND, 434)
-/** Estul geografic, în axele machetei: fațada palatului e rotită cu 3,6° față de est. */
-const EAST = new Vector3(0.062, 0, 0.998)
-const FROM = TO.clone().addScaledVector(EAST, -289).setY(0)
+export const FROM = new Vector3(517, 0, 230)
 const SPUR = { x: FROM.x, z: FROM.z, sx: 70, sz: 62, peak: 0.8 }
 /** Șaua dintre cele două dealuri: face din Dealul Mihai Vodă un pinten al Dealului Arsenalului. */
 const SADDLE = { x: 250, z: 80, sx: 130, sz: 70, peak: 0.42 }
@@ -57,6 +57,10 @@ const heightAt = (x: number, z: number) =>
     gauss(SPUR, x, z) * amounts.spur,
     gauss(SADDLE, x, z) * Math.min(amounts.main, amounts.spur),
   )
+
+/** The height of the untouched ground (both hills whole) above the base level, in metres. */
+export const terrainHeight = (x: number, z: number) =>
+  HEIGHT * Math.max(gauss(MAIN, x, z), gauss(SPUR, x, z), gauss(SADDLE, x, z))
 
 /** Zona în care calculăm curbele de nivel. */
 const AREA = { x0: -260, x1: 640, z0: -260, z1: 560, n: 160 }

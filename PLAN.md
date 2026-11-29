@@ -153,6 +153,22 @@ Site-ul devine suportul unei prezentări de arhitectură: juriul îl deschide pe
   pe Dealul Mihai Vodă, unde e azi Parcul Izvor (articolul de pe Wikipedia despre parc, adăugat la surse). Camera
   capitolului I se uită la biserică, cu Dealul Arsenalului în stânga; capitolul IV arată tot drumul ei, spre est.
 
+- [x] **Step 17 — Time journey: scroll up to go back to Uranus.** The page still opens on today's city, but two
+  stops now sit above it: "Before 1984" (`#uranus`) and "1983–1989, the building site" (`#santier`). Scrolling up from
+  today goes back in time; scrolling down plays the demolition (house after house, from the palace outward), the hill
+  being cut, Mihai Vodă church moving, the palace rising and finally the boulevard blocks.
+  - The old neighbourhood is our own model: streets traced by hand from the public-domain 1911 city plan
+    (Serviciul Geografic al Armatei, Wikimedia Commons), tied to the model by five buildings that still stand (fit
+    within 5–16 m). Houses, "case vagon" wings, barracks and yards are generated along them
+    (`scripts/trace-uranus.mjs` → `public/data/uranus.json`, 56 kB gzip). The scan is not in the repo.
+  - Today's city is split in two halves: what stood before (kept) and what came with the Civic Centre (newer: the palace
+    grounds and every large block in the cleared area, the cathedral, the moved churches).
+  - "Show what was built" (opt-in, on the Uranus screen): a red plan of today's buildings, the palace and the new
+    boulevards over the old streets. Idea credited to portmanteau.ro (Bogdan Ilie, Dan Achim); nothing copied.
+  - Texts from the English Wikipedia article "Ceaușima" (Uranus area) and the existing sources.
+  - The old Mihai Vodă church now stands where the 1911 plan shows it (about 210 m straight from today's church; the
+    sources' 289 m stays in the text). The history page uses the same position; its chapter I and IV cameras moved.
+
 Abateri față de planul Pasului 14: n-am folosit ArcGIS, ci aceleași date OpenStreetMap, desenate în scena
 noastră, ca trecerea de la oraș la palat să fie o singură mișcare de cameră și ca pagina să nu depindă de un
 serviciu extern. Orașul nu aruncă umbre. Textul primului ecran s-a împărțit în două secțiuni: titlul în oraș,
