@@ -7,7 +7,7 @@ import { TODAY_STOP } from '../content/stops'
  * redeseneze interfața la fiecare pixel de scroll; scena le citește în `useFrame`.
  */
 export const live = {
-  /** Poziția în tur cerută de scroll: 0 = before 1984, 1 = the building site, 2 = today's city, then the palace, the halls, the map. */
+  /** Poziția în tur cerută de scroll: 0 = before 1984, 1 = today's city, then the palace, the halls, the map. */
   tTarget: TODAY_STOP,
   /** Aceeași poziție, netezită; după ea se mișcă efectiv camera. */
   t: TODAY_STOP,
@@ -19,8 +19,10 @@ export const live = {
   map: 0,
   /** Macheta orașului: 1 în prima oprire, 0 de la palat încolo. */
   city: 1,
-  /** The time of the scene: 0 before 1984, 0.5 the building site, 1 today. The page opens on today. */
+  /** The time of the scene: 0 before 1984, 1 today; the scroll between plays the demolition and the building site. The page opens on today. */
   era: 1,
+  /** The plan of what was built over the old neighbourhood: 0..1, how far it has drawn itself. */
+  plan: 0,
   /** Macheta orașului s-a încărcat și s-a ridicat; scripturile de capturi așteaptă după ea. */
   cityReady: false,
   /** Datele orașului nu au putut fi descărcate: prima oprire arată doar palatul. */

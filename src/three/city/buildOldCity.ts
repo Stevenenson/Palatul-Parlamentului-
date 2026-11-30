@@ -259,9 +259,11 @@ export type OldCity = {
   group: Group
   /**
    * `amount`: 1 = the model is up (the city stops of the tour), 0 = sunk into the paper.
-   * `era`: 0 before 1984, 1 today (see `era.ts`). Returns `true` when something that casts a shadow moved.
+   * `era`: 0 before 1984, 1 today (see `era.ts`). `plan` (0..1): the plan of what was built is drawn over it,
+   * so the old fabric steps back, like a survey under tracing paper. Returns `true` when something that casts a
+   * shadow moved.
    */
-  update: (amount: number, era: number) => boolean
+  update: (amount: number, era: number, plan?: number) => boolean
   dispose: () => void
 }
 
@@ -293,13 +295,15 @@ export function buildOldCity(past: PastData): OldCity {
   const site = buildOldSite()
   group.add(site.group, town)
 
-  let last = { amount: -1, era: -1 }
+  let last = { amount: -1, era: -1, plan: -1 }
 
   return {
     group,
-    update(amount, era) {
-      if (amount === last.amount && era === last.era) return false
-      last = { amount, era }
+    update(amount, era, plan = 0) {
+      if (amount === last.amount && era === last.era && plan === last.plan) return false
+      const moved = amount !== last.amount || era !== last.era
+      last = { amount, era, plan }
+      const ghost = 1 - 0.5 * plan
       const demolish = demolishAt(era)
       group.visible = amount > 0.004 && era < 0.999
       if (!group.visible) return true
@@ -307,13 +311,13 @@ export function buildOldCity(past: PastData): OldCity {
       uniforms.uDemolish.value = demolish
       uniforms.uAmount.value = amount
       houses.visible = demolish < 0.999
-      houseMaterial.opacity = MathUtils.smoothstep(amount, 0, 0.3) * (1 - MathUtils.smoothstep(demolish, 0.85, 1))
+      houseMaterial.opacity = MathUtils.smoothstep(amount, 0, 0.3) * (1 - MathUtils.smoothstep(demolish, 0.85, 1)) * ghost
       flat.opacity = MathUtils.smoothstep(amount, 0, 0.45) * (1 - MathUtils.smoothstep(demolish, 0.3, 0.8))
       ground.visible = flat.opacity > 0.004
       const standing = 1 - MathUtils.smoothstep(demolish, 0, 0.6)
       yard.visible = standing > 0.004
       yard.scale.y = Math.max(0.001, standing * amount)
-      leaves.opacity = MathUtils.smoothstep(amount * standing, 0, 0.3)
+      leaves.opacity = MathUtils.smoothstep(amount * standing, 0, 0.3) * ghost
 
       // The hill sinks with the rest of the model when the tour leaves the city; the church moves with the story.
       const move = moveAt(era)
@@ -325,7 +329,7 @@ export function buildOldCity(past: PastData): OldCity {
         // At its new place, today's city draws the church (from OpenStreetMap).
         church: amount > 0.5 && era < 0.96,
       })
-      return true
+      return moved
     },
     dispose() {
       houses.geometry.dispose()

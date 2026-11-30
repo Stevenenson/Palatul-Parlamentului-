@@ -4,7 +4,7 @@ import { initDirector } from './scroll/director'
 import { loadCityData, loadPastData } from './state/cityData'
 import { useTour } from './state/tour'
 import { Footer } from './ui/Footer'
-import { Hero, PalaceSection, PastSection, SiteSection } from './ui/Hero'
+import { Hero, PalaceSection, PastSection } from './ui/Hero'
 import { Meander } from './ui/Meander'
 import { MapSection } from './ui/MapSection'
 import { RealRoom } from './ui/RealRoom'
@@ -59,7 +59,6 @@ export function App() {
       <div className="cityveil" aria-hidden="true" />
       <main id="continut">
         <PastSection />
-        <SiteSection />
         <Hero />
         <PalaceSection />
         {ROOMS.map((room, i) => (

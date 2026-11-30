@@ -14,11 +14,11 @@ const VIEWPORTS = [
   { name: 'mobil', width: 390, height: 844, scale: 2, mobile: true },
 ]
 
-/** Poziții între două opriri, ca să se vadă și drumul camerei (0–2: the time journey, then today → the halls). */
-const TRANSITS = [0.25, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 7.5]
+/** Poziții între două opriri, ca să se vadă și drumul camerei (0–1: the time journey, then today → the halls). */
+const TRANSITS = [0.25, 0.5, 0.75, 1.5, 2.5, 3.5, 4.5, 6.5]
 /** Stops with a fixed role in the captures: the palace, and the first hall (it has a real 360° view). */
-const PALACE = 3
-const GALLERY = 4
+const PALACE = 2
+const GALLERY = 3
 
 await mkdir(outDir, { recursive: true })
 const site = await startSite()

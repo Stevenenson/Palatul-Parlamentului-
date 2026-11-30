@@ -169,6 +169,15 @@ Site-ul devine suportul unei prezentări de arhitectură: juriul îl deschide pe
   - The old Mihai Vodă church now stands where the 1911 plan shows it (about 210 m straight from today's church; the
     sources' 289 m stays in the text). The history page uses the same position; its chapter I and IV cameras moved.
 
+- [x] **Step 18 — One step back, and an architectural plan of what was built.** The building-site stop is gone:
+  one scroll up from today goes straight to Uranus before 1984, and the scroll between plays the demolition, the church
+  moving and the palace rising. "Show what was built" is now drawn like a superimposition plan on tracing paper
+  (`src/three/city/buildBuiltPlan.ts`): the palace's ground floor in a bold red line with a thin line inside, its upper
+  volumes and terraces as a roof plan, 45° hatching (poché); the Civic Centre blocks and the cathedral in a medium
+  line with lighter hatching; the new boulevards by their edges; the composition axis dash-dot; the cleared area
+  dashed. Everything lies on the old hill and draws itself line by line; the old houses step back while it is on.
+  Red italic annotations name what was built, and a small key sits under the button.
+
 Abateri față de planul Pasului 14: n-am folosit ArcGIS, ci aceleași date OpenStreetMap, desenate în scena
 noastră, ca trecerea de la oraș la palat să fie o singură mișcare de cameră și ca pagina să nu depindă de un
 serviciu extern. Orașul nu aruncă umbre. Textul primului ecran s-a împărțit în două secțiuni: titlul în oraș,

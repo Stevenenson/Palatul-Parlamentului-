@@ -8,6 +8,7 @@ import { live, useTour } from '../../state/tour'
 import { NARROW_WIDTH } from '../poses'
 import { PALACE } from '../palace/massing'
 import { type City as CityModel, buildCity } from './buildCity'
+import { type BuiltPlan, buildBuiltPlan } from './buildBuiltPlan'
 import { type OldCity, buildOldCity } from './buildOldCity'
 import { newerAt, newerTest } from './era'
 
@@ -35,8 +36,9 @@ function hideLabel(el: HTMLElement, i: number) {
 export function City() {
   const [city, setCity] = useState<CityModel | null>(null)
   const [old, setOld] = useState<OldCity | null>(null)
+  const [built, setBuilt] = useState<BuiltPlan | null>(null)
   const gl = useThree((state) => state.gl)
-  /** The red plan of what was built: 0..1, eased towards the button's state. */
+  /** The red plan of what was built: 0..1, how far it has drawn itself (the button turns it on). */
   const plan = useRef(0)
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
@@ -49,15 +51,19 @@ export function City() {
     let cancelled = false
     let built: CityModel | null = null
     let past: OldCity | null = null
+    let drawing: BuiltPlan | null = null
     // The old neighbourhood is optional: without it, the time journey shows today's city.
     Promise.all([loadCityData(), loadPastData().catch(() => null)])
       .then(([data, before]) => {
         if (cancelled) return
-        built = buildCity(data, before ? newerTest(before) : null)
+        const test = before ? newerTest(before) : null
+        built = buildCity(data, test)
         setCity(built)
-        if (before) {
+        if (before && test) {
           past = buildOldCity(before)
           setOld(past)
+          drawing = buildBuiltPlan(data, test, before)
+          setBuilt(drawing)
         }
       })
       // Fără datele orașului, prima oprire arată palatul, ca la oprirea următoare.
@@ -68,6 +74,7 @@ export function City() {
       cancelled = true
       built?.dispose()
       past?.dispose()
+      drawing?.dispose()
     }
   }, [])
 
@@ -94,12 +101,17 @@ export function City() {
       const instant = live.reducedMotion || live.debug
       grown.current = instant ? 1 : Math.min(1, grown.current + Math.min(delta, 0.1) / 1.4)
       const rise = MathUtils.smootherstep(grown.current, 0, 1)
-      // Only over the old neighbourhood: once it is gone, the plan has nothing to compare with.
-      const wanted = useTour.getState().built && live.era < 0.3 ? 1 : 0
-      plan.current = instant ? wanted : MathUtils.damp(plan.current, wanted, 7, Math.min(delta, 0.1))
-      if (Math.abs(plan.current - wanted) < 0.002) plan.current = wanted
-      city.update(live.city * rise, old ? newerAt(live.era) : 1, plan.current)
-      if (old && old.update(live.city * rise, live.era)) gl.shadowMap.needsUpdate = true
+      // Only over the old neighbourhood: once it is gone, the plan has nothing to compare with. It draws
+      // itself in over about 1.3 s and goes away faster.
+      const wanted = useTour.getState().built && live.era < 0.15 ? 1 : 0
+      const dt = Math.min(delta, 0.1)
+      if (instant) plan.current = wanted
+      else if (wanted > plan.current) plan.current = Math.min(1, plan.current + dt / 1.3)
+      else plan.current = Math.max(0, plan.current - dt / 0.35)
+      live.plan = plan.current
+      city.update(live.city * rise, old ? newerAt(live.era) : 1)
+      if (old && old.update(live.city * rise, live.era, plan.current)) gl.shadowMap.needsUpdate = true
+      built?.update(live.city * rise, plan.current, size.width, size.height)
       if (grown.current >= 1 && !live.cityReady) live.cityReady = true
     }
 
@@ -109,12 +121,15 @@ export function City() {
     const top = Math.min(size.height * 0.46, 420) * 0.78
     // Today's places fade in as the journey reaches today; the old ones only before the demolitions.
     const today = MathUtils.smoothstep(live.era, 0.85, 1)
-    const before = old ? 1 - MathUtils.smoothstep(live.era, 0.04, 0.28) : 0
+    // While the plan of what was built is on, its own labels replace the old places.
+    const reveal = plan.current
+    const before = old ? (1 - MathUtils.smoothstep(live.era, 0.04, 0.28)) * (1 - reveal) : 0
+    const planned = old ? MathUtils.smoothstep(reveal, 0.5, 1) : 0
     for (let i = 0; i < ALL_LABELS.length; i++) {
       const label = ALL_LABELS[i]
       const el = cityLabelElements[i]
       if (!el) continue
-      const when = label.era === 'past' ? before : today
+      const when = label.era === 'past' ? before : label.era === 'plan' ? planned : today
       if (shown * when < 0.02 || (narrow && !label.phone)) {
         hideLabel(el, i)
         continue
@@ -157,6 +172,7 @@ export function City() {
     <>
       {city && <primitive object={city.group} />}
       {old && <primitive object={old.group} />}
+      {built && <primitive object={built.group} />}
     </>
   )
 }

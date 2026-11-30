@@ -35,14 +35,13 @@ try {
   const { context, page, errors, google } = await openTour(browser, site.url, { width: 1280, height: 800 })
   const anchors = await page.evaluate(() => window.__tour.anchors())
   const last = anchors.length - 1
-  // The stops, in order: the time journey (Uranus, the building site), today's city (where the page
-  // opens), the palace, then the halls (Galeria de Onoare, Sala Unirii, …) and the map.
+  // The stops, in order: the time journey (Uranus before 1984), today's city (where the page opens),
+  // the palace, then the halls (Galeria de Onoare, Sala Unirii, …) and the map.
   const PAST = 0
-  const SITE = 1
-  const TODAY = 2
-  const PALACE = 3
-  const GALLERY = 4
-  const UNIRII = 5
+  const TODAY = 1
+  const PALACE = 2
+  const GALLERY = 3
+  const UNIRII = 4
 
   await check('the page opens on today’s city, below the time journey', async () => {
     await waitForCamera(page)
@@ -202,13 +201,8 @@ try {
     expect((await currentStop(page)) === TODAY, `s-a așezat pe oprirea ${await currentStop(page)}`)
   })
 
-  await check('scrolling up from today goes back in time: the building site, then Uranus', async () => {
+  await check('one scroll up from today goes back to Uranus, before 1984', async () => {
     await waitForCamera(page)
-    await wheelAndSettle(page, -100)
-    await waitForCamera(page)
-    expect((await currentStop(page)) === SITE, `settled on stop ${await currentStop(page)}`)
-    const site = await page.evaluate(() => window.__tour.live.era)
-    expect(Math.abs(site - 0.5) < 0.01, `era at the building site is ${site}`)
     await wheelAndSettle(page, -100)
     await waitForCamera(page)
     expect((await currentStop(page)) === PAST, `settled on stop ${await currentStop(page)}`)
@@ -225,7 +219,7 @@ try {
     await page.keyboard.press('Home')
     await page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, anchors[TODAY], { timeout: 8000 })
     await waitForCamera(page)
-    expect((await page.evaluate(() => window.__tour.live.era)) === 1, 'Home did not come back to today')
+    expect((await page.evaluate(() => window.__tour.live.era)) > 0.998, 'Home did not come back to today')
   })
 
   await check('“Show what was built” lays the plan over the old neighbourhood, on request', async () => {
@@ -235,8 +229,17 @@ try {
     expect((await button.getAttribute('aria-pressed')) === 'false', 'the plan is on before the click')
     await button.click()
     expect((await button.getAttribute('aria-pressed')) === 'true', 'the button did not turn on')
+    await page.waitForFunction(() => window.__tour.live.plan === 1, null, { timeout: 5000 })
+    const named = await page.evaluate(() =>
+      [...document.querySelectorAll('.citylabel[data-kind="plan"]')]
+        .filter((el) => getComputedStyle(el).visibility === 'visible')
+        .map((el) => el.textContent),
+    )
+    expect(named.includes('Palace of the Parliament'), `plan labels shown: ${named.join(', ')}`)
+    expect((await page.locator('.built__key').count()) === 1, 'the key of the plan is missing')
     await button.click()
     expect((await button.getAttribute('aria-pressed')) === 'false', 'the button did not turn off')
+    await page.waitForFunction(() => window.__tour.live.plan === 0, null, { timeout: 5000 })
   })
 
   await check('săgețile sus/jos trec din oprire în oprire', async () => {
@@ -443,10 +446,10 @@ try {
     const state = await direct.page.evaluate(() => ({
       t: window.__tour.live.t,
       y: window.scrollY,
-      anchor: window.__tour.anchors()[5],
+      anchor: window.__tour.anchors()[4],
       hash: location.hash,
     }))
-    expect(Math.abs(state.t - 5) < 0.01, `turul e la t=${state.t}`)
+    expect(Math.abs(state.t - 4) < 0.01, `turul e la t=${state.t}`)
     expect(Math.abs(state.y - state.anchor) < 2, `scroll la ${state.y}, ancora la ${state.anchor}`)
     expect(state.hash === '#sala-unirii', `ancora din adresă e „${state.hash}”`)
   })
@@ -470,7 +473,7 @@ try {
     await low.page.waitForTimeout(300)
     const info = await low.page.evaluate(() => {
       const section = document.getElementById('galeria-de-onoare')
-      return { top: window.__tour.anchors()[4], extra: section.offsetHeight - window.innerHeight }
+      return { top: window.__tour.anchors()[3], extra: section.offsetHeight - window.innerHeight }
     })
     expect(info.extra > 20, `secțiunea încape în fereastră (diferență ${info.extra} px); testul nu verifică nimic`)
     const target = info.top + info.extra - 4
@@ -478,18 +481,18 @@ try {
     await low.page.waitForTimeout(700)
     const state = await low.page.evaluate(() => ({ y: window.scrollY, t: window.__tour.live.tTarget }))
     expect(Math.abs(state.y - target) < 3, `pagina a fost mutată la ${state.y}`)
-    expect(Math.abs(state.t - 4) < 0.01, `turul a plecat din sală (t=${state.t})`)
+    expect(Math.abs(state.t - 3) < 0.01, `turul a plecat din sală (t=${state.t})`)
   })
   await low.context.close()
 
   const phone = await openTour(browser, site.url, { width: 390, height: 844, scale: 2, mobile: true })
   await check('pe telefon, un swipe în sus trece la sala următoare', async () => {
     const tops = await phone.page.evaluate(() => window.__tour.anchors())
-    await phone.page.evaluate((y) => window.scrollTo(0, y), tops[3])
+    await phone.page.evaluate((y) => window.scrollTo(0, y), tops[2])
     await waitForCamera(phone.page)
     const session = await phone.context.newCDPSession(phone.page)
     await session.send('Input.synthesizeScrollGesture', { x: 195, y: 600, yDistance: -260, speed: 900 })
-    await phone.page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[4], { timeout: 10000 })
+    await phone.page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[3], { timeout: 10000 })
   })
   await check('pe telefon, un swipe orizontal pe hologramă schimbă filmarea', async () => {
     const session = await phone.context.newCDPSession(phone.page)
@@ -578,7 +581,7 @@ try {
     const tops = await bare.evaluate(() => window.__tour.anchors())
     await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[tops.length - 1], { timeout: 8000 })
     await bare.click('.legend__item[href="#sala-unirii"]')
-    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[5], { timeout: 8000 })
+    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[4], { timeout: 8000 })
     expect(bareErrors.length === 0, bareErrors.join(' | '))
   })
   await plain.close()

@@ -375,65 +375,10 @@ export type City = {
   group: Group
   /**
    * `amount`: 1 = the city is up, 0 = sunk into the paper. `newer` (0..1): how much of what came with the
-   * Civic Centre stands (1 today, 0 before 1984). `overlay` (0..1): the red plan of what was built.
+   * Civic Centre stands (1 today, 0 before 1984).
    */
-  update: (amount: number, newer?: number, overlay?: number) => void
+  update: (amount: number, newer?: number) => void
   dispose: () => void
-}
-
-/** The red-ochre plan of what was built, laid over the old neighbourhood on request. */
-const BUILT = '#c8452b'
-
-/** The palace and its terraces, as a footprint for the plan of what was built (metres, like `FOOTPRINT`). */
-const PALACE_PLAN = [
-  [-135, -120],
-  [135, -120],
-  [135, 120],
-  [-135, 120],
-]
-
-/**
- * Footprints of the newer buildings, plus the palace and the widest new streets, as one flat mesh.
- * It is drawn on top of everything (no depth test), like a tracing laid over the model.
- */
-function buildOverlay(data: CityData, test: NewerTest) {
-  const positions: number[] = []
-  const add = (ring: Ring) => {
-    triangles(toPoints(ring), [], (a, b, c) => {
-      positions.push(a.x, 0.5, a.y, b.x, 0.5, b.y, c.x, 0.5, c.y)
-    })
-  }
-  for (const [tall, outer] of data.buildings) if (test.building(outer, tall / 10)) add(outer)
-  add(PALACE_PLAN.flatMap(([x, z]) => [x * 10, z * 10]))
-  for (const line of data.streets) {
-    if (line[0] < 140) continue
-    for (let i = 1; i + 3 < line.length; i += 2) {
-      const ax = line[i] / 10
-      const az = line[i + 1] / 10
-      const bx = line[i + 2] / 10
-      const bz = line[i + 3] / 10
-      if (!test.ground((ax + bx) / 2, (az + bz) / 2)) continue
-      const length = Math.hypot(bx - ax, bz - az) || 1
-      const nx = (-(bz - az) / length) * (line[0] / 20)
-      const nz = ((bx - ax) / length) * (line[0] / 20)
-      positions.push(ax + nx, 0.5, az + nz, bx - nx, 0.5, bz - nz, bx + nx, 0.5, bz + nz)
-      positions.push(ax + nx, 0.5, az + nz, ax - nx, 0.5, az - nz, bx - nx, 0.5, bz - nz)
-    }
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  const material = new MeshBasicMaterial({
-    color: BUILT,
-    transparent: true,
-    opacity: 0,
-    depthTest: false,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const mesh = new Mesh(geometry, material)
-  mesh.renderOrder = 10
-  mesh.visible = false
-  return mesh
 }
 
 /** One half of the city: its ground, and its buildings and trees, which rise and sink together. */
@@ -497,29 +442,18 @@ export function buildCity(data: CityData, test: NewerTest | null = null): City {
 
   const old = buildHalf(data, { newer: false, test })
   const newer = test ? buildHalf(data, { newer: true, test }) : null
-  const overlay = test ? buildOverlay(data, test) : null
   group.add(old.group)
   if (newer) group.add(newer.group)
-  if (overlay) group.add(overlay)
 
   return {
     group,
-    update(amount, era = 1, plan = 0) {
+    update(amount, era = 1) {
       old.update(amount)
       newer?.update(amount * era)
-      if (overlay) {
-        const opacity = 0.62 * plan * MathUtils.smoothstep(amount, 0.5, 1)
-        overlay.visible = opacity > 0.005
-        ;(overlay.material as MeshBasicMaterial).opacity = opacity
-      }
     },
     dispose() {
       old.dispose()
       newer?.dispose()
-      if (overlay) {
-        overlay.geometry.dispose()
-        ;(overlay.material as MeshBasicMaterial).dispose()
-      }
     },
   }
 }

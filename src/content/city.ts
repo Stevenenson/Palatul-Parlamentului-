@@ -14,8 +14,11 @@ export type CityLabel = {
   phone?: boolean
   /** Locul etichetei în cadrul de telefon, dacă cel obișnuit iese din el. */
   phoneAt?: [x: number, y: number, z: number]
-  /** When the place is shown: today (the default) or before 1984, in the time journey. */
-  era?: 'today' | 'past'
+  /**
+   * When the place is shown: today (the default), before 1984 in the time journey, or with the plan of what
+   * was built laid over the old neighbourhood.
+   */
+  era?: 'today' | 'past' | 'plan'
 }
 
 export const CITY_LABELS: CityLabel[] = [
@@ -38,8 +41,16 @@ export const PAST_LABELS: CityLabel[] = [
   { id: 'piata', name: 'Vegetable market', at: [-30, 8, 1182], era: 'past' },
 ]
 
+/** What was built, named on the plan laid over the old neighbourhood ("Show what was built"). */
+export const PLAN_LABELS: CityLabel[] = [
+  { id: 'plan-palat', name: 'Palace of the Parliament', at: [0, 20, 0], phone: true, era: 'plan' },
+  { id: 'plan-bulevard', name: 'Unirii Boulevard', at: [-4, 2, 760], phone: true, phoneAt: [-3, 2, 430], era: 'plan' },
+  { id: 'plan-catedrala', name: 'National Cathedral', at: [-199, 4, -395], phone: true, era: 'plan' },
+  { id: 'plan-limita', name: 'Area cleared (approx.)', at: [-200, 2, 1050], era: 'plan' },
+]
+
 /** Every label on the model, today's first. */
-export const ALL_LABELS = [...CITY_LABELS, ...PAST_LABELS]
+export const ALL_LABELS = [...CITY_LABELS, ...PAST_LABELS, ...PLAN_LABELS]
 
 /** Axa compoziției: de la treptele fațadei, prin Piața Constituției, pe Bulevardul Unirii spre est. */
 export const UNIRII_AXIS = { from: [0, 132] as const, to: [-5, 1420] as const }

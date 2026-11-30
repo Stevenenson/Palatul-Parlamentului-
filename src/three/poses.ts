@@ -23,10 +23,8 @@ const EXTERIOR: Pose = { position: v(-380, 123, 627), target: v(0, 27, 8), fov: 
 const MAP: Pose = { position: v(-320, 430, 500), target: v(0, 10, 20), fov: 30 }
 /** Before 1984: closer and lower than today's city, over the Uranus streets, towards the monastery hill. */
 const PAST: Pose = { position: v(-760, 520, 1060), target: v(170, 12, 60), fov: 30 }
-/** The building site: between the two, the cleared hill and the palace rising in the middle. */
-const SITE: Pose = { position: v(-640, 420, 900), target: v(70, 8, 40), fov: 30 }
 
-const POSE_OF: Partial<Record<StopInfo['kind'], Pose>> = { past: PAST, site: SITE, city: CITY, map: MAP }
+const POSE_OF: Partial<Record<StopInfo['kind'], Pose>> = { past: PAST, city: CITY, map: MAP }
 
 /** Opririle turului, cu poziția camerei pe fiecare. */
 export const STOPS: Stop[] = STOP_LIST.map((info) => ({
@@ -34,7 +32,7 @@ export const STOPS: Stop[] = STOP_LIST.map((info) => ({
   pose: info.room ? roomPose(info.room) : (POSE_OF[info.kind] ?? EXTERIOR),
 }))
 
-/** The time of the scene: 0 before 1984 (first stop), 1 today (from the city stop on). */
+/** The time of the scene: 0 before 1984 (first stop), 1 today (from the city stop on); the scroll between plays 1984–89. */
 export function eraAt(t: number): number {
   return TODAY_STOP > 0 ? MathUtils.clamp(t / TODAY_STOP, 0, 1) : 1
 }
@@ -109,8 +107,7 @@ export function fovForAspect(fov: number, aspect: number): number {
  * verticala ecranului până la fațadă, cu catedrala în spatele palatului.
  */
 const CITY_NARROW: Pose = { position: v(-285, 545, 1010), target: v(-20, 10, 20), fov: 30 }
-const PAST_NARROW: Pose = { position: v(-230, 560, 900), target: v(280, 12, 120), fov: 30 }
-const SITE_NARROW: Pose = { position: v(-280, 540, 930), target: v(90, 14, 30), fov: 30 }
+const PAST_NARROW: Pose = { position: v(-300, 620, 1000), target: v(200, 10, 70), fov: 30 }
 
 export type CityFrame = 'wide' | 'narrow' | 'none'
 
@@ -125,7 +122,6 @@ export function setCityFrame(frame: CityFrame) {
     // Without the city's data there is no old neighbourhood either: the first stops show the palace.
     if (stop.kind === 'city') stop.pose = narrow ? CITY_NARROW : frame === 'none' ? EXTERIOR : CITY
     if (stop.kind === 'past') stop.pose = narrow ? PAST_NARROW : frame === 'none' ? EXTERIOR : PAST
-    if (stop.kind === 'site') stop.pose = narrow ? SITE_NARROW : frame === 'none' ? EXTERIOR : SITE
   }
 }
 

@@ -1,18 +1,16 @@
 import { ROOMS, type RoomSpec } from './rooms'
 
 /**
- * Opririle turului, în ordinea de pe pagină: the time journey (Uranus before 1984, the building
- * site), orașul (where the page opens), palatul, sălile, harta. Fiecare are o
+ * Opririle turului, în ordinea de pe pagină: the time journey (Uranus before 1984), orașul (where the page opens), palatul, sălile, harta. Fiecare are o
  * secțiune în pagină cu același `id`. Fișierul nu atinge three.js, ca pagina să poată
  * porni (text, meniu, scroll) înainte ca scena 3D să se fi descărcat.
  */
 
-export type StopKind = 'past' | 'site' | 'city' | 'exterior' | 'room' | 'map'
+export type StopKind = 'past' | 'city' | 'exterior' | 'room' | 'map'
 export type StopInfo = { id: string; kind: StopKind; label: string; room?: RoomSpec }
 
 export const STOP_LIST: StopInfo[] = [
   { id: 'uranus', kind: 'past', label: 'Before 1984' },
-  { id: 'santier', kind: 'site', label: '1984–89' },
   { id: 'oras', kind: 'city', label: 'Today' },
   { id: 'palat', kind: 'exterior', label: 'The palace' },
   ...ROOMS.map<StopInfo>((room) => ({ id: room.id, kind: 'room', label: room.name, room })),

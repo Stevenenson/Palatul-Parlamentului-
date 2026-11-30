@@ -209,8 +209,8 @@ a {
 .zoom {
   position: fixed;
   right: calc(var(--edge) - 12px);
-  /* Under the stop dots: 11 stops of 36 px, centred, plus a gap. */
-  top: calc(50% + 210px);
+  /* Under the stop dots: 10 stops of 36 px, centred, plus a gap. */
+  top: calc(50% + 194px);
   z-index: 3;
   display: grid;
   gap: 6px;
@@ -769,6 +769,53 @@ h1 {
 
 .built__button[aria-pressed='true'] .built__swatch {
   background: rgb(200 69 43 / 0.7);
+}
+
+.built__key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: #8f2614;
+}
+
+.built__key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.built__mark {
+  width: 18px;
+  height: 10px;
+}
+
+/* A swatch of the plan's hatching: thin 45° lines in a bold red frame. */
+.built__mark--hatch {
+  border: 1.5px solid #b8321c;
+  background: repeating-linear-gradient(-45deg, rgb(184 50 28 / 0.75) 0 1px, transparent 1px 4px);
+}
+
+.built__mark--limit {
+  height: 0;
+  border-top: 1.5px dashed #b8321c;
+}
+
+/* The names on the plan of what was built: in the plan's red, like annotations on a drawing. */
+.citylabel[data-kind='plan'] .citylabel__dot {
+  background: #b8321c;
+}
+
+.citylabel[data-kind='plan'] .citylabel__name {
+  color: #8f2614;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 0.75rem;
 }
 
 .built__credit,
@@ -1667,7 +1714,7 @@ h2 {
   display: grid;
   place-items: center;
   width: 44px;
-  /* 36 px, not 44: with the time journey there are 11 stops, and the column must leave room for the zoom. */
+  /* 36 px, not 44: with the time journey there are 10 stops, and the column must leave room for the zoom. */
   height: 36px;
   text-decoration: none;
 }

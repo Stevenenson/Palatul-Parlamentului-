@@ -1,5 +1,5 @@
 import { ALL_LABELS } from '../content/city'
-import { PAST_SOURCE, PAST_TEXT, PLAN_1911, PORTMANTEAU, SITE_TEXT } from '../content/past'
+import { PAST_SOURCE, PAST_TEXT, PLAN_1911, PORTMANTEAU } from '../content/past'
 import { PALACE_FACTS, ROOMS } from '../content/rooms'
 import { cityLabelElements } from '../state/cityLabels'
 import { useTour } from '../state/tour'
@@ -17,7 +17,7 @@ export function Hero() {
     <section id="oras" className="stop hero hero--city" aria-labelledby="titlu">
       <div className="wrap hero__grid">
         <div className="hero__head">
-          <a className="ascend" {...stopLink('santier')}>
+          <a className="ascend" {...stopLink('uranus')}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 20V5M6 11l6-6 6 6" />
             </svg>
@@ -59,6 +59,7 @@ export function Hero() {
               cityLabelElements[i] = el
             }}
             className="citylabel"
+            data-kind={label.era === 'plan' ? 'plan' : undefined}
           >
             <span className="citylabel__dot" />
             <span className="citylabel__name">{label.name}</span>
@@ -85,6 +86,18 @@ function BuiltToggle() {
         <span className="built__swatch" aria-hidden="true" />
         {built ? 'Hide what was built' : 'Show what was built'}
       </button>
+      {built && (
+        <ul className="built__key" aria-label="Key">
+          <li>
+            <span className="built__mark built__mark--hatch" aria-hidden="true" />
+            Built 1984–today
+          </li>
+          <li>
+            <span className="built__mark built__mark--limit" aria-hidden="true" />
+            Area cleared (approx.)
+          </li>
+        </ul>
+      )}
       <p className="built__credit">
         Idea: <a href={PORTMANTEAU.url}>portmanteau.ro</a> ({PORTMANTEAU.authors})
       </p>
@@ -118,41 +131,6 @@ export function PastSection() {
         </div>
         <div className="hero__foot">
           <BuiltToggle />
-          <a className="descend" {...stopLink('santier')}>
-            On to the building site
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4v15M6 13l6 6 6-6" />
-            </svg>
-          </a>
-          <PastCredits />
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/** Between the past and today: the demolitions and the building site, 1983–1989. */
-export function SiteSection() {
-  return (
-    <section id="santier" className="stop hero hero--city hero--past" aria-labelledby="santier-titlu">
-      <div className="wrap hero__grid">
-        <div className="hero__head">
-          <p className="overline">{SITE_TEXT.overline}</p>
-          <h2 id="santier-titlu" className="hero__title" tabIndex={-1}>
-            {SITE_TEXT.title}
-          </h2>
-          <Meander units={9} />
-          <p className="lead">{SITE_TEXT.lead}</p>
-        </div>
-        <div className="hero__foot">
-          <dl className="facts hero__facts">
-            {SITE_TEXT.facts.map((fact) => (
-              <div key={fact.label} className="fact">
-                <dt>{fact.label}</dt>
-                <dd>{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
           <a className="descend" {...stopLink('oras')}>
             On to today
             <svg viewBox="0 0 24 24" aria-hidden="true">
