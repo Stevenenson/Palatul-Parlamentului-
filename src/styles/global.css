@@ -401,37 +401,6 @@ main :is(a, button, .panel, .facts) {
   margin-bottom: 14px;
 }
 
-.meander {
-  display: block;
-  overflow: visible;
-}
-
-.meander path {
-  fill: none;
-  stroke: var(--bronze);
-  stroke-width: 1.2;
-  stroke-linecap: square;
-}
-
-.meander[data-draw] path {
-  stroke-dasharray: 100;
-  animation: meander-draw 1.6s var(--ease) infinite;
-}
-
-@keyframes meander-draw {
-  from {
-    stroke-dashoffset: 100;
-  }
-  60%,
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.hero__head .meander {
-  margin-top: 18px;
-}
-
 .hero__foot {
   grid-row: 3;
   display: grid;
@@ -609,8 +578,8 @@ h1 {
 
 .hero__title {
   margin-top: 0;
-  font-size: clamp(1.7rem, 1.1rem + 2.2vw, 3rem);
-  line-height: 1.06;
+  font-size: clamp(1.5rem, 1rem + 1.8vw, 2.5rem);
+  line-height: 1.08;
 }
 
 .descend {
@@ -721,14 +690,20 @@ h1 {
   }
 }
 
+.hero--past .hero__title {
+  font-size: clamp(1.35rem, 0.95rem + 1.5vw, 2.15rem);
+}
+
+/* The screen before 1984 carries the most text: a size smaller than the other leads. */
 .hero--past .lead {
-  max-width: 38rem;
+  max-width: 36rem;
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
 }
 
 .pastnote {
-  margin-top: 10px;
+  margin-top: 8px;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-style: italic;
 }
 
@@ -1112,6 +1087,13 @@ h2 {
   letter-spacing: 0.22em;
   color: var(--bronze);
   transform: translate(-50%, -50%);
+  animation: status-pulse 1.6s var(--ease) infinite alternate;
+}
+
+@keyframes status-pulse {
+  from {
+    opacity: 0.45;
+  }
 }
 
 .notice {
@@ -1837,13 +1819,9 @@ h2 {
     margin-bottom: 8px;
   }
 
-  .hero__head .meander {
-    margin-top: 12px;
-  }
-
   .lead {
     margin-top: 10px;
-    font-size: 1.125rem;
+    font-size: 1.0625rem;
   }
 
   .hero__foot {
@@ -1985,10 +1963,6 @@ h2 {
 
   .hero__head .overline {
     margin-bottom: 6px;
-  }
-
-  .hero__head .meander {
-    margin-top: 10px;
   }
 
   .lead {

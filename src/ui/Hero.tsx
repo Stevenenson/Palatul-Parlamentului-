@@ -4,7 +4,6 @@ import { PALACE_FACTS, ROOMS } from '../content/rooms'
 import { cityLabelElements } from '../state/cityLabels'
 import { useTour } from '../state/tour'
 import { stopLink } from './links'
-import { Meander } from './Meander'
 
 /**
  * Primul ecran: palatul văzut de sus, în oraș. Titlul stă sus, iar reperele din jur sunt
@@ -28,7 +27,6 @@ export function Hero() {
             Palace of the Parliament
             <span className="sr-only"> in Bucharest, in 3D</span>
           </h1>
-          <Meander units={9} />
           <p className="lead">First in the city, at the end of Unirii Boulevard. Then up close, hall by hall.</p>
           {failed && (
             <p className="notice">
@@ -125,7 +123,6 @@ export function PastSection() {
           <h2 id="uranus-titlu" className="hero__title" tabIndex={-1}>
             {PAST_TEXT.title}
           </h2>
-          <Meander units={9} />
           <p className="lead">{PAST_TEXT.lead}</p>
           <p className="pastnote">{PAST_TEXT.note}</p>
         </div>

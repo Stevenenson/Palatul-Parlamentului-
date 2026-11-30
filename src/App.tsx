@@ -5,7 +5,6 @@ import { loadCityData, loadPastData } from './state/cityData'
 import { useTour } from './state/tour'
 import { Footer } from './ui/Footer'
 import { Hero, PalaceSection, PastSection } from './ui/Hero'
-import { Meander } from './ui/Meander'
 import { MapSection } from './ui/MapSection'
 import { RealRoom } from './ui/RealRoom'
 import { RoomSection } from './ui/RoomSection'
@@ -51,7 +50,6 @@ export function App() {
         )}
         {scene === 'loading' && (
           <p className="stage__status">
-            <Meander units={5} draw />
             Loading the model
           </p>
         )}

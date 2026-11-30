@@ -8,7 +8,6 @@ import {
 } from '../content/history'
 import { toRoman } from '../content/roman'
 import { Footer } from '../ui/Footer'
-import { Meander } from '../ui/Meander'
 import { tourUrl } from '../ui/pages'
 import { SceneBoundary } from '../ui/SceneBoundary'
 import { TopBar } from '../ui/TopBar'
@@ -110,7 +109,6 @@ export function HistoryPage() {
           )}
           {scene === 'loading' && (
             <p className="stage__status">
-              <Meander units={5} draw />
               Loading the model
             </p>
           )}
@@ -120,7 +118,6 @@ export function HistoryPage() {
           <header className="history__intro" ref={intro}>
             <p className="overline">History and architecture · 1594 – today</p>
             <h1 id="titlu">The story of the palace</h1>
-            <Meander units={9} />
             <p className="lead">
               From a monastery on a hill to one of the largest buildings in the world, then the building as
               architecture: composition, facade, materials. The model follows the story as you read.

@@ -23,9 +23,9 @@
   --font-text: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  --size-h1: clamp(2.1rem, 0.9rem + 4.4vw, 4.75rem);
-  --size-h2: clamp(1.45rem, 1.2rem + 0.9vw, 2rem);
-  --size-lead: clamp(1.2rem, 1.1rem + 0.45vw, 1.45rem);
+  --size-h1: clamp(1.9rem, 0.8rem + 3.8vw, 4rem);
+  --size-h2: clamp(1.35rem, 1.15rem + 0.8vw, 1.8rem);
+  --size-lead: clamp(1.1rem, 1.02rem + 0.35vw, 1.3rem);
   --size-text: 1rem;
   --size-small: 0.875rem;
   --size-label: 0.8125rem;
