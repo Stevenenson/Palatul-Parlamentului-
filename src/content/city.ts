@@ -1,3 +1,5 @@
+import { CHURCHES } from './churches'
+
 /**
  * Reperele de pe macheta orașului (prima oprire a turului). Coordonatele sunt în sistemul
  * machetei: metri, cu originea în centrul palatului, +Z spre est (fațada principală) și +X
@@ -16,9 +18,9 @@ export type CityLabel = {
   phoneAt?: [x: number, y: number, z: number]
   /**
    * When the place is shown: today (the default), before 1984 in the time journey, or with the plan of what
-   * was built laid over the old neighbourhood.
+   * was built laid over the old neighbourhood, or a moved church ("Moved churches", clickable).
    */
-  era?: 'today' | 'past' | 'plan'
+  era?: 'today' | 'past' | 'plan' | 'church'
 }
 
 export const CITY_LABELS: CityLabel[] = [
@@ -49,8 +51,17 @@ export const PLAN_LABELS: CityLabel[] = [
   { id: 'plan-limita', name: 'Area cleared (approx.)', at: [-200, 2, 1050], era: 'plan' },
 ]
 
+/** The moved churches, named on today's city while "Moved churches" is on. */
+export const CHURCH_LABELS: CityLabel[] = CHURCHES.map((church) => ({
+  id: `church-${church.id}`,
+  name: church.name,
+  at: church.at,
+  phone: true,
+  era: 'church',
+}))
+
 /** Every label on the model, today's first. */
-export const ALL_LABELS = [...CITY_LABELS, ...PAST_LABELS, ...PLAN_LABELS]
+export const ALL_LABELS = [...CITY_LABELS, ...PAST_LABELS, ...PLAN_LABELS, ...CHURCH_LABELS]
 
 /** Axa compoziției: de la treptele fațadei, prin Piața Constituției, pe Bulevardul Unirii spre est. */
 export const UNIRII_AXIS = { from: [0, 132] as const, to: [-5, 1420] as const }

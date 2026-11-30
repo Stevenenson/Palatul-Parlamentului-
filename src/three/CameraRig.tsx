@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, type PerspectiveCamera, Spherical, Vector3 } from 'three'
 import { activeRoom, swipeCancel, swipeEnd, swipeMove, swipeStart } from '../state/swipe'
+import { CHURCHES } from '../content/churches'
 import { live, useTour } from '../state/tour'
 import { ZOOM_STEP, setZoom, zoom, zoomBy } from '../state/zoom'
 import {
@@ -19,7 +20,9 @@ import {
   poseAt,
   setCityFrame,
   solidAt,
+  type Pose,
 } from './poses'
+import { PALACE } from './palace/massing'
 
 const FLIGHT_SECONDS = 2.2
 const DRAG_YAW = 0.0052
@@ -32,6 +35,18 @@ const PHI_MIN = 0.2
 const PHI_MAX = 1.5
 const FAR = 4200
 const FAR_CITY = 9000
+/** How long the camera takes to reach a church, and to come back, in seconds. */
+const FOCUS_SECONDS = 1.3
+/** From where we look at a church: south-east, about 35° down, like the city view. */
+const FOCUS_DIRECTION = new Vector3(-0.6, 0.62, 0.5).normalize()
+
+/** The camera on a moved church: closer on wide screens, a bit further on phones (the sheet covers the bottom). */
+function churchPose(index: number, narrow: boolean, out: Pose) {
+  const [x, , z] = CHURCHES[index].at
+  out.target.set(x, PALACE.ground + 6, z)
+  out.position.copy(out.target).addScaledVector(FOCUS_DIRECTION, narrow ? 430 : 380)
+  out.fov = 30
+}
 
 type Flight = {
   to: number
@@ -79,6 +94,11 @@ export function CameraRig() {
     cx: 0.5,
     cy: 0.5,
     view: [0, 0, 0, 0],
+    /** Linear progress towards a church (0..1); `focusPose` glides from one church to the next. */
+    focusK: 0,
+    focusPose: makePose(),
+    focusGoal: makePose(),
+    focusIndex: -1,
   })
 
   useEffect(() => {
@@ -300,11 +320,44 @@ export function CameraRig() {
       live.era = eraAt(live.t)
     }
 
+    // 1b. A moved church in focus: the camera glides from the stop's frame to the church, and between churches.
+    const wanted = useTour.getState().church
+    const narrowFrame = size.width <= NARROW_WIDTH
+    if (wanted !== null) {
+      churchPose(wanted, narrowFrame, r.focusGoal)
+      if (r.focusK === 0 || r.focusIndex === -1 || instant) {
+        r.focusPose.position.copy(r.focusGoal.position)
+        r.focusPose.target.copy(r.focusGoal.target)
+      } else {
+        r.focusPose.position.x = MathUtils.damp(r.focusPose.position.x, r.focusGoal.position.x, 3.2, dt)
+        r.focusPose.position.y = MathUtils.damp(r.focusPose.position.y, r.focusGoal.position.y, 3.2, dt)
+        r.focusPose.position.z = MathUtils.damp(r.focusPose.position.z, r.focusGoal.position.z, 3.2, dt)
+        r.focusPose.target.x = MathUtils.damp(r.focusPose.target.x, r.focusGoal.target.x, 3.2, dt)
+        r.focusPose.target.y = MathUtils.damp(r.focusPose.target.y, r.focusGoal.target.y, 3.2, dt)
+        r.focusPose.target.z = MathUtils.damp(r.focusPose.target.z, r.focusGoal.target.z, 3.2, dt)
+      }
+      r.focusPose.fov = r.focusGoal.fov
+      r.focusIndex = wanted
+    }
+    const focusTo = wanted !== null ? 1 : 0
+    if (instant) r.focusK = focusTo
+    else if (focusTo > r.focusK) r.focusK = Math.min(1, r.focusK + dt / FOCUS_SECONDS)
+    else if (focusTo < r.focusK) r.focusK = Math.max(0, r.focusK - dt / FOCUS_SECONDS)
+    if (r.focusK === 0) r.focusIndex = -1
+    const focus = MathUtils.smootherstep(r.focusK, 0, 1)
+    live.focus = focus
+    if (focus > 0) {
+      r.pose.position.lerp(r.focusPose.position, focus)
+      r.pose.target.lerp(r.focusPose.target, focus)
+      r.pose.fov = MathUtils.lerp(r.pose.fov, r.focusPose.fov, focus)
+    }
+
     // 2. Rotirea făcută de utilizator, valabilă doar cât stăm pe o oprire.
     const nearestIndex = Math.round(MathUtils.clamp(live.t, 0, lastStop))
     const stop = STOPS[nearestIndex]
     const atStop = !r.flight && Math.abs(live.t - nearestIndex) < 0.02
-    const orbitable = atStop && stop.kind !== 'room'
+    // On a church, the frame is the church's own: no rotation or zoom of the user on top.
+    const orbitable = atStop && stop.kind !== 'room' && focus === 0
     if (!orbitable && !live.dragging) {
       r.yaw = MathUtils.damp(r.yaw, 0, 5, dt)
       r.pitch = MathUtils.damp(r.pitch, 0, 5, dt)
@@ -354,6 +407,11 @@ export function CameraRig() {
 
     // 4. Subiectul stă decalat față de centru, ca să lase loc textului.
     framingAt(r.flight ? r.flight.to : live.t, size.width, r.framing)
+    // With a church open, the panel takes the right side (or the bottom on phones): the church moves aside.
+    if (focus > 0) {
+      r.framing.cx = MathUtils.lerp(r.framing.cx, narrowFrame ? 0.5 : 0.36, focus)
+      r.framing.cy = MathUtils.lerp(r.framing.cy, narrowFrame ? 0.27 : 0.5, focus)
+    }
     r.cx = instant ? r.framing.cx : MathUtils.damp(r.cx, r.framing.cx, 4, dt)
     r.cy = instant ? r.framing.cy : MathUtils.damp(r.cy, r.framing.cy, 4, dt)
     const offsetX = Math.round((0.5 - r.cx) * size.width)

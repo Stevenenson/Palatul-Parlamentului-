@@ -8,7 +8,9 @@ import { live, useTour } from '../../state/tour'
 import { NARROW_WIDTH } from '../poses'
 import { PALACE } from '../palace/massing'
 import { type City as CityModel, buildCity } from './buildCity'
+import { CHURCHES } from '../../content/churches'
 import { type BuiltPlan, buildBuiltPlan } from './buildBuiltPlan'
+import { type ChurchMarks, buildChurchMarks } from './buildChurchMarks'
 import { type OldCity, buildOldCity } from './buildOldCity'
 import { newerAt, newerTest } from './era'
 
@@ -17,6 +19,9 @@ const FOG_NEAR = [1100, 2700]
 const FOG_FAR = [2700, 7200]
 
 const anchor = new Vector3()
+
+/** The label id of each moved church, by its index in `CHURCHES`. */
+const CHURCH_IDS = CHURCHES.map((church) => `church-${church.id}`)
 
 /** Ce am scris ultima dată în fiecare etichetă, ca să nu atingem pagina când nimic nu s-a mișcat. */
 const drawn = ALL_LABELS.map(() => ({ x: -1, y: -1, opacity: -1, side: 'right' as 'left' | 'right' }))
@@ -37,6 +42,9 @@ export function City() {
   const [city, setCity] = useState<CityModel | null>(null)
   const [old, setOld] = useState<OldCity | null>(null)
   const [built, setBuilt] = useState<BuiltPlan | null>(null)
+  const [marks, setMarks] = useState<ChurchMarks | null>(null)
+  /** "Moved churches": 0..1, eased towards the button's state. */
+  const churchesShown = useRef(0)
   const gl = useThree((state) => state.gl)
   /** The red plan of what was built: 0..1, how far it has drawn itself (the button turns it on). */
   const plan = useRef(0)
@@ -52,6 +60,7 @@ export function City() {
     let built: CityModel | null = null
     let past: OldCity | null = null
     let drawing: BuiltPlan | null = null
+    let picked: ChurchMarks | null = null
     // The old neighbourhood is optional: without it, the time journey shows today's city.
     Promise.all([loadCityData(), loadPastData().catch(() => null)])
       .then(([data, before]) => {
@@ -59,6 +68,8 @@ export function City() {
         const test = before ? newerTest(before) : null
         built = buildCity(data, test)
         setCity(built)
+        picked = buildChurchMarks(data, CHURCHES)
+        setMarks(picked)
         if (before && test) {
           past = buildOldCity(before)
           setOld(past)
@@ -75,6 +86,7 @@ export function City() {
       built?.dispose()
       past?.dispose()
       drawing?.dispose()
+      picked?.dispose()
     }
   }, [])
 
@@ -85,7 +97,7 @@ export function City() {
     [],
   )
 
-  useFrame((_, delta) => {
+  useFrame((frame, delta) => {
     const fog = scene.fog as Fog | null
     if (fog) {
       fog.near = MathUtils.lerp(FOG_NEAR[0], FOG_FAR[0], live.city)
@@ -112,6 +124,16 @@ export function City() {
       city.update(live.city * rise, old ? newerAt(live.era) : 1)
       if (old && old.update(live.city * rise, live.era, plan.current)) gl.shadowMap.needsUpdate = true
       built?.update(live.city * rise, plan.current, size.width, size.height)
+
+      // "Moved churches": only on today's city (the button sits there; leaving the stop turns it off).
+      const tour = useTour.getState()
+      const churchesWanted = tour.churches && live.era > 0.98 ? 1 : 0
+      churchesShown.current = instant
+        ? churchesWanted
+        : MathUtils.damp(churchesShown.current, churchesWanted, 8, dt)
+      if (Math.abs(churchesShown.current - churchesWanted) < 0.002) churchesShown.current = churchesWanted
+      live.churches = churchesShown.current
+      marks?.update(churchesShown.current * live.city * rise, tour.church, frame.clock.elapsedTime, instant)
       if (grown.current >= 1 && !live.cityReady) live.cityReady = true
     }
 
@@ -120,7 +142,10 @@ export function City() {
     // Sub titlu, orașul trece pe sub un văl de hârtie (`.cityveil`): acolo etichetele se sting.
     const top = Math.min(size.height * 0.46, 420) * 0.78
     // Today's places fade in as the journey reaches today; the old ones only before the demolitions.
-    const today = MathUtils.smoothstep(live.era, 0.85, 1)
+    // With the moved churches on, today's landmarks step aside for them; with one open, only its name stays.
+    const churchMode = churchesShown.current
+    const openChurch = useTour.getState().church
+    const today = MathUtils.smoothstep(live.era, 0.85, 1) * (1 - churchMode)
     // While the plan of what was built is on, its own labels replace the old places.
     const reveal = plan.current
     const before = old ? (1 - MathUtils.smoothstep(live.era, 0.04, 0.28)) * (1 - reveal) : 0
@@ -129,7 +154,14 @@ export function City() {
       const label = ALL_LABELS[i]
       const el = cityLabelElements[i]
       if (!el) continue
-      const when = label.era === 'past' ? before : label.era === 'plan' ? planned : today
+      const when =
+        label.era === 'past'
+          ? before
+          : label.era === 'plan'
+            ? planned
+            : label.era === 'church'
+              ? churchMode * (openChurch === null || CHURCH_IDS[openChurch] === label.id ? 1 : 0)
+              : today
       if (shown * when < 0.02 || (narrow && !label.phone)) {
         hideLabel(el, i)
         continue
@@ -173,6 +205,7 @@ export function City() {
       {city && <primitive object={city.group} />}
       {old && <primitive object={old.group} />}
       {built && <primitive object={built.group} />}
+      {marks && <primitive object={marks.group} />}
     </>
   )
 }

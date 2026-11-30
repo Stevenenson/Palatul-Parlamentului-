@@ -222,6 +222,49 @@ try {
     expect((await page.evaluate(() => window.__tour.live.era)) > 0.998, 'Home did not come back to today')
   })
 
+  await check('moved churches: a chip flies to the church and opens its panel; Esc comes back', async () => {
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[TODAY])
+    await waitForCamera(page)
+    await page.click('.churches__toggle')
+    expect((await page.locator('.churches__chip').count()) === 6, 'there are not 6 church chips')
+    await page.waitForFunction(() => window.__tour.live.churches === 1, null, { timeout: 5000 })
+    const named = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('.citylabel[data-kind="church"]')].filter(
+          (el) => getComputedStyle(el).visibility === 'visible',
+        ).length,
+    )
+    expect(named >= 3, `only ${named} church names on the model`)
+    const before = await page.evaluate(() => window.__tour.cameraDistance())
+    // A direct click: Playwright's own scroll-into-view step misjudges the chip column and scrolls the page.
+    await page.locator('.churches__chip').first().evaluate((el) => el.click())
+    await page.waitForFunction(() => window.__tour.live.focus === 1, null, { timeout: 8000 })
+    const near = await page.evaluate(() => window.__tour.cameraDistance())
+    expect(near < before * 0.6, `the camera is at ${near.toFixed(0)} m, from ${before.toFixed(0)} m`)
+    const panel = await page.evaluate(() => ({
+      name: document.querySelector('.churchpanel h2')?.textContent,
+      photo: (() => {
+        const img = document.querySelector('.churchpanel img')
+        return Boolean(img && img.complete && img.naturalWidth > 0)
+      })(),
+    }))
+    expect(panel.name === 'Mihai Vodă Church', `the panel shows „${panel.name}”`)
+    expect(panel.photo, 'the photo did not load')
+    await page.keyboard.press('ArrowRight')
+    await page.waitForFunction(() => document.querySelector('.churchpanel h2')?.textContent === 'Antim Monastery', null, {
+      timeout: 3000,
+    })
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => window.__tour.live.focus === 0, null, { timeout: 8000 })
+    await waitForCamera(page)
+    const back = await page.evaluate(() => window.__tour.cameraDistance())
+    expect(Math.abs(back - before) < before * 0.02, `back at ${back.toFixed(0)} m, not ${before.toFixed(0)} m`)
+    const focused = await page.evaluate(() => document.activeElement?.className)
+    expect(String(focused).includes('churches__chip'), `the focus went to „${focused}”`)
+    await page.click('.churches__toggle')
+    expect((await page.locator('.churches__chip').count()) === 0, 'the chips stayed after turning the mode off')
+  })
+
   await check('“Show what was built” lays the plan over the old neighbourhood, on request', async () => {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[PAST])
     await waitForCamera(page)
@@ -522,6 +565,22 @@ try {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow <= 0, `pagina e cu ${overflow} px mai lată decât ecranul`)
+  })
+  await check('on a phone, a moved church opens as a sheet that fits the screen', async () => {
+    const tops = await phone.page.evaluate(() => window.__tour.anchors())
+    await phone.page.evaluate((y) => window.scrollTo(0, y), tops[1])
+    await waitForCamera(phone.page)
+    await phone.page.click('.churches__toggle')
+    await phone.page.locator('.churches__chip').first().evaluate((el) => el.click())
+    await phone.page.waitForFunction(() => window.__tour.live.focus === 1, null, { timeout: 8000 })
+    const box = await phone.page.evaluate(() => {
+      const r = document.querySelector('.churchpanel').getBoundingClientRect()
+      return { left: r.left, right: r.right, bottom: r.bottom, top: r.top, width: innerWidth, height: innerHeight }
+    })
+    expect(box.left >= 0 && box.right <= box.width, `the sheet spans ${box.left}–${box.right} px`)
+    expect(box.bottom <= box.height && box.top > box.height * 0.4, `the sheet spans ${box.top}–${box.bottom} px high`)
+    await phone.page.click('.churchpanel__close')
+    await phone.page.waitForFunction(() => window.__tour.live.focus === 0, null, { timeout: 8000 })
   })
   await phone.context.close()
 

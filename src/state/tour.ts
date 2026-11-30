@@ -23,6 +23,10 @@ export const live = {
   era: 1,
   /** The plan of what was built over the old neighbourhood: 0..1, how far it has drawn itself. */
   plan: 0,
+  /** 0..1: the camera is on a moved church (the panel is open). */
+  focus: 0,
+  /** 0..1: the "Moved churches" mode is on (labels and highlights). */
+  churches: 0,
   /** Macheta orașului s-a încărcat și s-a ridicat; scripturile de capturi așteaptă după ea. */
   cityReady: false,
   /** Datele orașului nu au putut fi descărcate: prima oprire arată doar palatul. */
@@ -67,6 +71,10 @@ type TourState = {
   real: number | null
   /** The red plan of what was built, laid over the old neighbourhood (the button in the time journey). */
   built: boolean
+  /** "Moved churches" on today's city: their labels and highlights are shown. */
+  churches: boolean
+  /** The moved church whose panel is open (index in `CHURCHES`), or `null`. */
+  church: number | null
   /** Starea scenei 3D: se încarcă, desenează, sau nu a putut porni (fără WebGL, eroare). */
   scene: 'loading' | 'ready' | 'failed'
 }
@@ -91,6 +99,8 @@ export const useTour = create<TourStore>((set) => ({
   hoverRoom: null,
   real: null,
   built: false,
+  churches: false,
+  church: null,
   scene: 'loading',
   set: (patch) => set(patch),
   stepRecording: (room, direction) =>

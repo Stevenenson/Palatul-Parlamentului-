@@ -1,8 +1,10 @@
+import { CHURCHES } from '../content/churches'
 import { ALL_LABELS } from '../content/city'
 import { PAST_SOURCE, PAST_TEXT, PLAN_1911, PORTMANTEAU } from '../content/past'
 import { PALACE_FACTS, ROOMS } from '../content/rooms'
 import { cityLabelElements } from '../state/cityLabels'
 import { useTour } from '../state/tour'
+import { closeChurch, openChurch } from './churches'
 import { stopLink } from './links'
 
 /**
@@ -36,6 +38,7 @@ export function Hero() {
         </div>
 
         <div className="hero__foot">
+          <ChurchesControl />
           <a className="descend" {...stopLink('palat')}>
             Down to the palace
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -45,26 +48,102 @@ export function Hero() {
         </div>
       </div>
 
+      <ChurchList />
+
       <a className="osm" href="https://www.openstreetmap.org/copyright">
         © OpenStreetMap
       </a>
 
       <div className="citylabels" aria-hidden="true">
-        {ALL_LABELS.map((label, i) => (
-          <span
-            key={label.id}
-            ref={(el) => {
-              cityLabelElements[i] = el
-            }}
-            className="citylabel"
-            data-kind={label.era === 'plan' ? 'plan' : undefined}
-          >
-            <span className="citylabel__dot" />
-            <span className="citylabel__name">{label.name}</span>
-          </span>
-        ))}
+        {ALL_LABELS.map((label, i) => {
+          const church = label.era === 'church' ? CHURCHES.findIndex((c) => `church-${c.id}` === label.id) : -1
+          return (
+            <span
+              key={label.id}
+              ref={(el) => {
+                cityLabelElements[i] = el
+              }}
+              className="citylabel"
+              data-kind={label.era === 'plan' || label.era === 'church' ? label.era : undefined}
+            >
+              <span className="citylabel__dot" />
+              {church >= 0 ? (
+                // The same action as the chips below, which are the accessible way in; this one is for the pointer.
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="citylabel__name"
+                  onClick={(event) => openChurch(church, event.currentTarget)}
+                >
+                  <span className="citylabel__num">{church + 1}</span>
+                  {label.name}
+                </button>
+              ) : (
+                <span className="citylabel__name">{label.name}</span>
+              )}
+            </span>
+          )
+        })}
       </div>
     </section>
+  )
+}
+
+/** A small church with an arrow: the icon of the moved churches. */
+function MovedIcon() {
+  return (
+    <svg className="churches__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 4v3M7.5 5.5h3M5 20v-8l4-4 4 4v8zM8 20v-3a1 1 0 0 1 2 0v3M15 15h6M19 13l2 2-2 2" />
+    </svg>
+  )
+}
+
+/**
+ * "Moved churches" on today's city: a toggle, and while it is on, one numbered chip per church. A chip (or the
+ * church's name on the model) opens its panel; the camera flies to it.
+ */
+function ChurchList() {
+  const on = useTour((s) => s.churches)
+  const open = useTour((s) => s.church)
+  if (!on) return null
+  // A column on the left on wide screens, a row above the buttons on phones: off the churches' own labels.
+  return (
+    <ol className="churches__list" aria-label="Moved churches">
+      {CHURCHES.map((church, i) => (
+        <li key={church.id}>
+          <button
+            type="button"
+            className="churches__chip"
+            aria-pressed={open === i}
+            onClick={(event) => (open === i ? closeChurch() : openChurch(i, event.currentTarget))}
+          >
+            <span className="churches__num" aria-hidden="true">
+              {i + 1}
+            </span>
+            {church.name}
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function ChurchesControl() {
+  const on = useTour((s) => s.churches)
+  const failed = useTour((s) => s.scene === 'failed')
+  if (failed) return null
+  return (
+    <div className="churches">
+      <button
+        type="button"
+        className="churches__toggle"
+        aria-pressed={on}
+        onClick={() => useTour.getState().set({ churches: !on, church: null })}
+      >
+        <MovedIcon />
+        Moved churches
+      </button>
+    </div>
   )
 }
 

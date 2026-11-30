@@ -178,6 +178,14 @@ Site-ul devine suportul unei prezentări de arhitectură: juriul îl deschide pe
   dashed. Everything lies on the old hill and draws itself line by line; the old houses step back while it is on.
   Red italic annotations name what was built, and a small key sits under the button.
 
+- [x] **Step 19 — The moved churches.** On today's city a "Moved churches" button shows the six churches moved
+  by Eugeniu Iordăchescu's team (Mihai Vodă with its bell tower, Antim, Schitul Maicilor, Sfântul Ilie-Rahova,
+  Sfântul Ioan Nou, Olari): bronze footprints with a breathing ring, numbered bronze names on the model, and a list
+  of chips (a column on the left; a row on phones). A click flies the camera to the church (1.3 s) while a glass
+  panel slides in on the right (a sheet on phones) with an archive photo of the move, the distance and year, the
+  address, a short sourced history and ← → to the next church. Esc, ✕, a click on the model or a scroll close it.
+  Olari, 2.3 km east, needed a patch of the city (`fetch-city.mjs --patch` → `oras-olari.json`, 18 kB gzip).
+
 Abateri față de planul Pasului 14: n-am folosit ArcGIS, ci aceleași date OpenStreetMap, desenate în scena
 noastră, ca trecerea de la oraș la palat să fie o singură mișcare de cameră și ca pagina să nu depindă de un
 serviciu extern. Orașul nu aruncă umbre. Textul primului ecran s-a împărțit în două secțiuni: titlul în oraș,

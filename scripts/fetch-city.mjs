@@ -1,6 +1,8 @@
 // Macheta orașului din jurul palatului, din date OpenStreetMap (© colaboratorii OpenStreetMap, ODbL).
 //   node scripts/fetch-city.mjs               → cere datele de la Overpass și scrie public/data/oras.json
 //   node scripts/fetch-city.mjs --raw f.json  → pornește de la un răspuns Overpass salvat (se pot da mai multe fișiere)
+//   node scripts/fetch-city.mjs --patch       → only the small area around Olari church (moved in 1982), in the
+//                                               same projection, written to public/data/oras-olari.json
 //
 // Scriptul se rulează rar, de mână: rezultatul stă în repo, deci site-ul nu depinde de Overpass.
 // Coordonatele ies în sistemul machetei: metri, cu originea în centrul palatului, fațada
@@ -14,10 +16,18 @@ const DETAIL = [44.4195, 26.0745, 44.4365, 26.104]
 const PALACE_RELATION = 2230391
 const CATHEDRAL_WAY = 232332568
 
-const all = `(${BBOX.join(',')})`
-const near = `(${DETAIL.join(',')})`
+/**
+ * `--patch`: a small square around Olari church, about 2.3 km east of the palace, outside the main area. Its
+ * buildings and streets come in full detail; the projection and the frame stay those of the main area (the
+ * palace relation is in the query only to set the frame), so the patch fits the model exactly.
+ */
+const PATCH = process.argv.includes('--patch')
+const PATCH_BOX = [44.4362, 26.1122, 44.4412, 26.1194]
+const all = `(${(PATCH ? PATCH_BOX : BBOX).join(',')})`
+const near = `(${(PATCH ? PATCH_BOX : DETAIL).join(',')})`
 const QUERY = `[out:json][timeout:180];
 (
+  relation(${PALACE_RELATION});
   way[building]${all};
   relation[building]${all};
   way[leisure~"^(park|garden)$"]${all};
@@ -296,7 +306,8 @@ const inDetail = (p) => {
   const n = p[0] * cx[1] + p[1] * cz[1] + origin[1]
   const lon = LON0 + e / M_LON
   const lat = LAT0 + n / M_LAT
-  return lat > DETAIL[0] && lat < DETAIL[2] && lon > DETAIL[1] && lon < DETAIL[3]
+  const box = PATCH ? PATCH_BOX : DETAIL
+  return lat > box[0] && lat < box[2] && lon > box[1] && lon < box[3]
 }
 
 /** Un număr între 0 și 1, mereu același pentru același punct: macheta iese la fel la fiecare rulare. */
@@ -552,7 +563,8 @@ const out = {
 const folder = new URL('../public/data/', import.meta.url)
 await mkdir(folder, { recursive: true })
 const json = JSON.stringify(out)
-await writeFile(new URL('oras.json', folder), json)
+const file = PATCH ? 'oras-olari.json' : 'oras.json'
+await writeFile(new URL(file, folder), json)
 
 console.log(`palat: ${Math.max(rect.u, rect.v).toFixed(0)} × ${Math.min(rect.u, rect.v).toFixed(0)} m în OSM`)
 console.log(`axa fațadei: ${((east * 180) / Math.PI).toFixed(3)}° față de est`)
@@ -561,4 +573,4 @@ console.log(`clădiri ${buildings.length} + ${parts.length} părți, parcuri ${p
 console.log(`copaci ${trees.length / 2}, alei ${paths.length}, piețe ${plazas.length}, parcări ${lots.length}, terenuri ${courts.length}, garduri vii ${hedges.length}`)
 console.log('catedrala', cathedral)
 console.log('repere', marks)
-console.log(`public/data/oras.json: ${(json.length / 1024).toFixed(0)} kB`)
+console.log(`public/data/${file}: ${(json.length / 1024).toFixed(0)} kB`)

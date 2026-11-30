@@ -75,10 +75,17 @@ const TRUNK = '#b3a893'
 /** Elipsa machetei: în interiorul ei orașul e întreg, spre marginea ei se stinge. */
 const EXTENT = { x: 0, z: 190, rx: 1080, rz: 1400 }
 
+/** Small areas beyond the ellipse, each with its own fade (`oras-olari.json`, around Olari church). */
+const PATCHES = [{ x: 1380, z: 2179, r: 300 }]
+
 /** 1 în mijlocul machetei, 0 la marginea ei. */
 function reach(x: number, z: number) {
   const d = Math.hypot((x - EXTENT.x) / EXTENT.rx, (z - EXTENT.z) / EXTENT.rz)
-  return 1 - MathUtils.smoothstep(d, 0.7, 1)
+  let k = 1 - MathUtils.smoothstep(d, 0.7, 1)
+  for (const patch of PATCHES) {
+    k = Math.max(k, 1 - MathUtils.smoothstep(Math.hypot(x - patch.x, z - patch.z) / patch.r, 0.6, 1))
+  }
+  return k
 }
 
 /** Un număr între 0 și 1, mereu același pentru același punct. */

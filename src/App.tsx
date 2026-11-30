@@ -3,6 +3,7 @@ import { ROOMS } from './content/rooms'
 import { initDirector } from './scroll/director'
 import { loadCityData, loadPastData } from './state/cityData'
 import { useTour } from './state/tour'
+import { ChurchPanel } from './ui/ChurchPanel'
 import { Footer } from './ui/Footer'
 import { Hero, PalaceSection, PastSection } from './ui/Hero'
 import { MapSection } from './ui/MapSection'
@@ -68,6 +69,7 @@ export function App() {
       <StopNav />
       <ZoomControl />
       <RealRoom />
+      <ChurchPanel />
     </>
   )
 }
