@@ -4,7 +4,7 @@
  * churches or monasteries (ro.wikipedia, "Eugeniu Iordăchescu").
  *
  * Positions: model metres (+X north, +Z east), from OpenStreetMap, converted with the model's frame
- * (`scripts/fetch-city.mjs`). Olari stands in the extra patch `public/data/oras-olari.json`.
+ * (`scripts/fetch-city.mjs`). Ioan Nou and Olari stand in the eastern strip `public/data/oras-est.json`.
  *
  * Every statement comes from the linked source, or from the user's own notes where marked (`notes`). Where the
  * two differ, the panel keeps the published source:
@@ -20,6 +20,8 @@
 export type Church = {
   id: string
   name: string
+  /** The short name on the model, where space is tight. */
+  short: string
   /** Where it stands today, in model metres; `y` is the height of the label above the ground. */
   at: [x: number, y: number, z: number]
   /** Footprints to highlight: points inside them, in model metres (the church, and the bell tower). */
@@ -45,6 +47,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'mihai-voda',
     name: 'Mihai Vodă Church',
+    short: 'Mihai Vodă',
     at: [484, 30, 433],
     marks: [
       [482, 435],
@@ -65,6 +68,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'antim',
     name: 'Antim Monastery',
+    short: 'Antim',
     at: [-102, 22, 539],
     marks: [],
     view: [-0.3, -0.9],
@@ -81,6 +85,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'schitul-maicilor',
     name: 'Schitul Maicilor',
+    short: 'Schitul Maicilor',
     at: [-257, 16, 386],
     marks: [[-256, 385]],
     view: [-0.6, 0.5],
@@ -99,6 +104,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'ilie-rahova',
     name: 'Sfântul Ilie-Rahova Church',
+    short: 'Sf. Ilie-Rahova',
     at: [-105, 22, 831],
     marks: [[-105, 832]],
     view: [0.6, 0.7],
@@ -115,6 +121,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'ioan-nou',
     name: 'Sfântul Ioan Nou Church',
+    short: 'Sf. Ioan Nou',
     at: [292, 20, 1335],
     marks: [[296, 1336]],
     view: [0.7, -0.6],
@@ -137,6 +144,7 @@ export const CHURCHES: Church[] = [
   {
     id: 'olari',
     name: 'Olari Church',
+    short: 'Olari',
     at: [1380, 22, 2179],
     marks: [[1381, 2180]],
     view: [-0.5, -0.8],

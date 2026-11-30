@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { CHURCHES } from '../content/churches'
 import { ALL_LABELS } from '../content/city'
 import { PAST_SOURCE, PAST_TEXT, PLAN_1911, PORTMANTEAU } from '../content/past'
@@ -131,6 +132,15 @@ function ChurchList() {
 function ChurchesControl() {
   const on = useTour((s) => s.churches)
   const failed = useTour((s) => s.scene === 'failed')
+  // While the mode is on, the page knows it: the screen's title steps back for the map (see the CSS).
+  useEffect(() => {
+    const root = document.documentElement
+    if (on) root.dataset.churches = ''
+    else delete root.dataset.churches
+    return () => {
+      delete root.dataset.churches
+    }
+  }, [on])
   if (failed) return null
   return (
     <div className="churches">

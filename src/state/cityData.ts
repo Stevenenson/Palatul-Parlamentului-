@@ -4,7 +4,7 @@ import type { PastData } from '../three/city/era'
 const DATA_URL = `${import.meta.env.BASE_URL}data/oras.json`
 const PAST_URL = `${import.meta.env.BASE_URL}data/uranus.json`
 /** Small extra areas beyond the main model, in the same projection (`fetch-city.mjs --patch`). */
-const PATCH_URLS = [`${import.meta.env.BASE_URL}data/oras-olari.json`]
+const PATCH_URLS = [`${import.meta.env.BASE_URL}data/oras-est.json`]
 
 let request: Promise<CityData> | null = null
 let pastRequest: Promise<PastData> | null = null

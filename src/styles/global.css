@@ -787,7 +787,9 @@ h1 {
 }
 
 :root[data-church] .hero--city .hero__head > *,
-:root[data-church] .cityveil {
+:root[data-church] .cityveil,
+:root[data-churches] .hero--city .hero__head > *,
+:root[data-churches] .cityveil {
   opacity: 0;
   pointer-events: none;
 }

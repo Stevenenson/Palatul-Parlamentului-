@@ -193,6 +193,12 @@ Site-ul devine suportul unei prezentări de arhitectură: juriul îl deschide pe
   Each model is fitted to its OSM footprint (size and axis); the plain volumes and building parts are left out.
   The close-up camera now comes from each church's open side (`view`) and closer (`near`), and can be turned.
 
+- [x] **Step 21 — The city extended east, and an overview of the moved churches.** The model now runs on east
+  past Piața Unirii to Olari church (`fetch-city.mjs --patch` → `oras-est.json`, 3,372 buildings, 163 kB gzip,
+  replacing the small Olari patch), with its own soft edge. With "Moved churches" on, the camera pulls back to an
+  overview that shows all six (from the south on wide screens, from the south-west on phones), the title steps
+  aside, and the model labels use short names and flip sides so none is cut by the screen edge.
+
 Abateri față de planul Pasului 14: n-am folosit ArcGIS, ci aceleași date OpenStreetMap, desenate în scena
 noastră, ca trecerea de la oraș la palat să fie o singură mișcare de cameră și ca pagina să nu depindă de un
 serviciu extern. Orașul nu aruncă umbre. Textul primului ecran s-a împărțit în două secțiuni: titlul în oraș,

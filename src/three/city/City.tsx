@@ -24,6 +24,9 @@ const anchor = new Vector3()
 /** The label id of each moved church, by its index in `CHURCHES`. */
 const CHURCH_IDS = CHURCHES.map((church) => `church-${church.id}`)
 
+/** The width of each label's name, in pixels (0 until it has been measured while visible). */
+const widths = ALL_LABELS.map(() => 0)
+
 /** Ce am scris ultima dată în fiecare etichetă, ca să nu atingem pagina când nimic nu s-a mișcat. */
 const drawn = ALL_LABELS.map(() => ({ x: -1, y: -1, opacity: -1, side: 'right' as 'left' | 'right' }))
 
@@ -136,10 +139,13 @@ export function City() {
       // "Moved churches": only on today's city (the button sits there; leaving the stop turns it off).
       const tour = useTour.getState()
       const churchesWanted = tour.churches && live.era > 0.98 ? 1 : 0
+      // A steady ramp of 1.2 s: the camera pulls back to the overview with it (eased in `CameraRig`).
+      const ramp = dt / 1.2
       churchesShown.current = instant
         ? churchesWanted
-        : MathUtils.damp(churchesShown.current, churchesWanted, 8, dt)
-      if (Math.abs(churchesShown.current - churchesWanted) < 0.002) churchesShown.current = churchesWanted
+        : churchesWanted > churchesShown.current
+          ? Math.min(churchesWanted, churchesShown.current + ramp)
+          : Math.max(churchesWanted, churchesShown.current - ramp)
       live.churches = churchesShown.current
       marks?.update(churchesShown.current * live.city * rise, tour.church, frame.clock.elapsedTime, instant)
       if (grown.current >= 1 && !live.cityReady) live.cityReady = true
@@ -148,7 +154,8 @@ export function City() {
     const shown = city ? MathUtils.smoothstep(live.city * grown.current, 0.75, 1) : 0
     const narrow = size.width <= NARROW_WIDTH
     // Sub titlu, orașul trece pe sub un văl de hârtie (`.cityveil`): acolo etichetele se sting.
-    const top = Math.min(size.height * 0.46, 420) * 0.78
+    // In the overview of the moved churches the title is hidden: labels may go up to the top bar.
+    const top = MathUtils.lerp(Math.min(size.height * 0.46, 420) * 0.78, 76, churchesShown.current)
     // Today's places fade in as the journey reaches today; the old ones only before the demolitions.
     // With the moved churches on, today's landmarks step aside for them; with one open, only its name stays.
     const churchMode = churchesShown.current
@@ -189,7 +196,10 @@ export function City() {
       const last = drawn[i]
       // Aproape de marginea din dreapta, numele trece în stânga punctului; pragurile diferă la dus și
       // la întors, ca numele să nu sară dintr-o parte în alta când reperul stă chiar pe prag.
-      const side = x > size.width * 0.66 ? 'left' : x < size.width * 0.54 ? 'right' : last.side
+      // A name that would run off the right edge goes to the left of its dot (its width is measured once).
+      if (!widths[i]) widths[i] = (el.querySelector('.citylabel__name') as HTMLElement | null)?.offsetWidth ?? 0
+      const overflows = x + 16 + widths[i] > size.width - 8
+      const side = overflows || x > size.width * 0.66 ? 'left' : x < size.width * 0.54 ? 'right' : last.side
       if (side !== last.side || el.dataset.side === undefined) {
         last.side = side
         el.dataset.side = side

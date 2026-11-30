@@ -54,7 +54,7 @@ export const PLAN_LABELS: CityLabel[] = [
 /** The moved churches, named on today's city while "Moved churches" is on. */
 export const CHURCH_LABELS: CityLabel[] = CHURCHES.map((church) => ({
   id: `church-${church.id}`,
-  name: church.name,
+  name: church.short,
   at: church.at,
   phone: true,
   era: 'church',

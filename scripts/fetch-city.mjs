@@ -1,8 +1,8 @@
 // Macheta orașului din jurul palatului, din date OpenStreetMap (© colaboratorii OpenStreetMap, ODbL).
 //   node scripts/fetch-city.mjs               → cere datele de la Overpass și scrie public/data/oras.json
 //   node scripts/fetch-city.mjs --raw f.json  → pornește de la un răspuns Overpass salvat (se pot da mai multe fișiere)
-//   node scripts/fetch-city.mjs --patch       → only the small area around Olari church (moved in 1982), in the
-//                                               same projection, written to public/data/oras-olari.json
+//   node scripts/fetch-city.mjs --patch       → the strip east of the main area, out to Olari church (moved in
+//                                               1982), in the same projection: public/data/oras-est.json
 //
 // Scriptul se rulează rar, de mână: rezultatul stă în repo, deci site-ul nu depinde de Overpass.
 // Coordonatele ies în sistemul machetei: metri, cu originea în centrul palatului, fațada
@@ -17,12 +17,15 @@ const PALACE_RELATION = 2230391
 const CATHEDRAL_WAY = 232332568
 
 /**
- * `--patch`: a small square around Olari church, about 2.3 km east of the palace, outside the main area. Its
- * buildings and streets come in full detail; the projection and the frame stay those of the main area (the
- * palace relation is in the query only to set the frame), so the patch fits the model exactly.
+ * `--patch`: the strip east of the main area, from Piața Unirii out to Olari church (about 2.3 km east of the
+ * palace), so that Sfântul Ioan Nou and Olari stand in a continuous city. It comes in full detail; the projection
+ * and the frame stay those of the main area (the palace relation is in the query only to set the frame), and what
+ * the main area already has is left out, so the two fit without seams or doubles.
  */
 const PATCH = process.argv.includes('--patch')
-const PATCH_BOX = [44.4362, 26.1122, 44.4412, 26.1194]
+const PATCH_BOX = [44.4195, 26.1035, 44.4425, 26.1225]
+/** In patch mode: a point (lat, lon) the main area already covers. */
+const inMain = (lat, lon) => lat > BBOX[0] && lat < BBOX[2] && lon > BBOX[1] && lon < BBOX[3]
 const all = `(${(PATCH ? PATCH_BOX : BBOX).join(',')})`
 const near = `(${(PATCH ? PATCH_BOX : DETAIL).join(',')})`
 const QUERY = `[out:json][timeout:180];
@@ -348,6 +351,12 @@ const LANE_WIDTH = { residential: 6.5, living_street: 5.5, unclassified: 6.5, se
 for (const element of elements) {
   const tags = element.tags ?? {}
 
+  // In patch mode, whatever lies mostly inside the main area is already in oras.json.
+  if (PATCH && element.id !== PALACE_RELATION) {
+    const points = element.type === 'node' ? [element] : (element.geometry ?? element.members?.flatMap((m) => m.geometry ?? []) ?? [])
+    if (points.length && points.filter((p) => inMain(p.lat, p.lon)).length > points.length / 2) continue
+  }
+
   if (element.type === 'node') {
     if (tags.natural === 'tree') addTree(toModel(toEN(element)))
     continue
@@ -563,7 +572,7 @@ const out = {
 const folder = new URL('../public/data/', import.meta.url)
 await mkdir(folder, { recursive: true })
 const json = JSON.stringify(out)
-const file = PATCH ? 'oras-olari.json' : 'oras.json'
+const file = PATCH ? 'oras-est.json' : 'oras.json'
 await writeFile(new URL(file, folder), json)
 
 console.log(`palat: ${Math.max(rect.u, rect.v).toFixed(0)} × ${Math.min(rect.u, rect.v).toFixed(0)} m în OSM`)

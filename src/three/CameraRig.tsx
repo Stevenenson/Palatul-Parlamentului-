@@ -37,6 +37,13 @@ const FAR = 4200
 const FAR_CITY = 9000
 /** How long the camera takes to reach a church, and to come back, in seconds. */
 const FOCUS_SECONDS = 1.3
+/**
+ * "Moved churches" on, none open: the camera pulls back to show all six, from the palace out to Olari. On wide
+ * screens from the south, so they spread across the screen; on phones from the west, so they line up upwards.
+ */
+const OVERVIEW: Pose = { position: new Vector3(-2350, 2250, 1080), target: new Vector3(560, 0, 1080), fov: 30 }
+const OVERVIEW_NARROW: Pose = { position: new Vector3(-1450, 2350, -700), target: new Vector3(560, 0, 1130), fov: 30 }
+
 /** How steeply we look down at a church (sine of the angle). */
 const FOCUS_DOWN = 0.55
 const focusDirection = new Vector3()
@@ -327,6 +334,16 @@ export function CameraRig() {
       live.era = eraAt(live.t)
     }
 
+    // 1a. The overview of the moved churches, while the mode is on (and fading out as one is opened).
+    const overview = live.churches
+    if (overview > 0) {
+      const o = size.width <= NARROW_WIDTH ? OVERVIEW_NARROW : OVERVIEW
+      const k = MathUtils.smootherstep(overview, 0, 1)
+      r.pose.position.lerp(o.position, k)
+      r.pose.target.lerp(o.target, k)
+      r.pose.fov = MathUtils.lerp(r.pose.fov, o.fov, k)
+    }
+
     // 1b. A moved church in focus: the camera glides from the stop's frame to the church, and between churches.
     const wanted = useTour.getState().church
     const narrowFrame = size.width <= NARROW_WIDTH
@@ -414,6 +431,11 @@ export function CameraRig() {
 
     // 4. Subiectul stă decalat față de centru, ca să lase loc textului.
     framingAt(r.flight ? r.flight.to : live.t, size.width, r.framing)
+    // In the overview the title is hidden (see the CSS): the map takes the middle of the screen.
+    if (overview > 0) {
+      r.framing.cy = MathUtils.lerp(r.framing.cy, narrowFrame ? 0.4 : 0.52, overview)
+      if (narrowFrame) r.framing.cx = MathUtils.lerp(r.framing.cx, 0.4, overview)
+    }
     // With a church open, the panel takes the right side (or the bottom on phones): the church moves aside.
     if (focus > 0) {
       r.framing.cx = MathUtils.lerp(r.framing.cx, narrowFrame ? 0.5 : 0.36, focus)

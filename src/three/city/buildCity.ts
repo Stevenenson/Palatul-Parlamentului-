@@ -75,17 +75,20 @@ const TRUNK = '#b3a893'
 /** Elipsa machetei: în interiorul ei orașul e întreg, spre marginea ei se stinge. */
 const EXTENT = { x: 0, z: 190, rx: 1080, rz: 1400 }
 
-/** Small areas beyond the ellipse, each with its own fade (`oras-olari.json`, around Olari church). */
-const PATCHES = [{ x: 1380, z: 2179, r: 300 }]
+/**
+ * The eastern strip (`oras-est.json`, out to Olari church): a rounded rectangle with its own soft edge, joined
+ * to the ellipse of the main model.
+ */
+const STRIP = { x: 515, z: 2010, hx: 1230, hz: 740 }
 
 /** 1 în mijlocul machetei, 0 la marginea ei. */
 function reach(x: number, z: number) {
   const d = Math.hypot((x - EXTENT.x) / EXTENT.rx, (z - EXTENT.z) / EXTENT.rz)
-  let k = 1 - MathUtils.smoothstep(d, 0.7, 1)
-  for (const patch of PATCHES) {
-    k = Math.max(k, 1 - MathUtils.smoothstep(Math.hypot(x - patch.x, z - patch.z) / patch.r, 0.6, 1))
-  }
-  return k
+  const ellipse = 1 - MathUtils.smoothstep(d, 0.7, 1)
+  const u = Math.abs(x - STRIP.x) / STRIP.hx
+  const v = Math.abs(z - STRIP.z) / STRIP.hz
+  const strip = 1 - MathUtils.smoothstep(Math.pow(u ** 4 + v ** 4, 0.25), 0.72, 1)
+  return Math.max(ellipse, strip)
 }
 
 /** Un număr între 0 și 1, mereu același pentru același punct. */
