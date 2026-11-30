@@ -126,7 +126,7 @@ function triangles(outer: Vector2[], holes: Vector2[][], each: (a: Vector2, b: V
 const FOOT = 0.84
 
 /** Which half of the city a builder draws: what stood before the Civic Centre, or what came with it. */
-type Pick = { newer: boolean; test: NewerTest | null }
+type Pick = { newer: boolean; test: NewerTest | null; skip?: Set<number>; skipParts?: Set<number> }
 
 const pickBuilding = (pick: Pick, ring: Ring, height: number) =>
   pick.test ? pick.test.building(ring, height) === pick.newer : !pick.newer
@@ -174,18 +174,18 @@ function buildBuildings(data: CityData, pick: Pick) {
     })
   }
 
-  for (const [tall, outer, ...holes] of data.buildings) {
+  for (const [index, [tall, outer, ...holes]] of data.buildings.entries()) {
     const k = reach(outer[0] / 10, outer[1] / 10)
-    if (k < 0.04 || !pickBuilding(pick, outer, tall / 10)) continue
+    if (k < 0.04 || pick.skip?.has(index) || !pickBuilding(pick, outer, tall / 10)) continue
     const top = Math.max(1.5, (tall / 10) * k)
     walls(outer, 0, top, false)
     for (const hole of holes) walls(hole, 0, top, true)
     roof(outer, holes, top)
   }
 
-  for (const [tall, from, outer] of data.parts ?? []) {
+  for (const [index, [tall, from, outer]] of (data.parts ?? []).entries()) {
     const k = reach(outer[0] / 10, outer[1] / 10)
-    if (k < 0.04 || !pickPoint(pick, outer[0] / 10, outer[1] / 10)) continue
+    if (k < 0.04 || pick.skipParts?.has(index) || !pickPoint(pick, outer[0] / 10, outer[1] / 10)) continue
     const base = (from / 10) * k
     const top = Math.max(base + 1, (tall / 10) * k)
     walls(outer, base, top, false)
@@ -443,12 +443,18 @@ function buildHalf(data: CityData, pick: Pick) {
  * Today's city. With the data of the old neighbourhood (`test`), it is built in two halves: what stood
  * before the Civic Centre and what came with it, so the time journey can raise the second one alone.
  */
-export function buildCity(data: CityData, test: NewerTest | null = null): City {
+export function buildCity(
+  data: CityData,
+  test: NewerTest | null = null,
+  skip?: Set<number>,
+  skipParts?: Set<number>,
+): City {
   const group = new Group()
   group.position.y = PALACE.ground
 
-  const old = buildHalf(data, { newer: false, test })
-  const newer = test ? buildHalf(data, { newer: true, test }) : null
+  // `skip`: footprints drawn by a detailed model instead (the moved churches).
+  const old = buildHalf(data, { newer: false, test, skip, skipParts })
+  const newer = test ? buildHalf(data, { newer: true, test, skip, skipParts }) : null
   group.add(old.group)
   if (newer) group.add(newer.group)
 

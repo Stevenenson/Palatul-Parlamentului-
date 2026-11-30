@@ -11,6 +11,7 @@ import { type City as CityModel, buildCity } from './buildCity'
 import { CHURCHES } from '../../content/churches'
 import { type BuiltPlan, buildBuiltPlan } from './buildBuiltPlan'
 import { type ChurchMarks, buildChurchMarks } from './buildChurchMarks'
+import { type ChurchModels, buildChurches, churchFootprints, churchParts } from './buildChurches'
 import { type OldCity, buildOldCity } from './buildOldCity'
 import { newerAt, newerTest } from './era'
 
@@ -43,6 +44,7 @@ export function City() {
   const [old, setOld] = useState<OldCity | null>(null)
   const [built, setBuilt] = useState<BuiltPlan | null>(null)
   const [marks, setMarks] = useState<ChurchMarks | null>(null)
+  const [churches, setChurches] = useState<ChurchModels | null>(null)
   /** "Moved churches": 0..1, eased towards the button's state. */
   const churchesShown = useRef(0)
   const gl = useThree((state) => state.gl)
@@ -61,14 +63,17 @@ export function City() {
     let past: OldCity | null = null
     let drawing: BuiltPlan | null = null
     let picked: ChurchMarks | null = null
+    let models: ChurchModels | null = null
     // The old neighbourhood is optional: without it, the time journey shows today's city.
     Promise.all([loadCityData(), loadPastData().catch(() => null)])
       .then(([data, before]) => {
         if (cancelled) return
         const test = before ? newerTest(before) : null
-        built = buildCity(data, test)
+        built = buildCity(data, test, churchFootprints(data, CHURCHES), churchParts(data, CHURCHES))
         setCity(built)
-        picked = buildChurchMarks(data, CHURCHES)
+        models = buildChurches(data, CHURCHES)
+        setChurches(models)
+        picked = buildChurchMarks(CHURCHES)
         setMarks(picked)
         if (before && test) {
           past = buildOldCity(before)
@@ -87,6 +92,7 @@ export function City() {
       past?.dispose()
       drawing?.dispose()
       picked?.dispose()
+      models?.dispose()
     }
   }, [])
 
@@ -122,6 +128,8 @@ export function City() {
       else plan.current = Math.max(0, plan.current - dt / 0.35)
       live.plan = plan.current
       city.update(live.city * rise, old ? newerAt(live.era) : 1)
+      // All six churches stand where they were moved to: they belong to the present, like the newer half.
+      churches?.update(live.city * rise * (old ? newerAt(live.era) : 1))
       if (old && old.update(live.city * rise, live.era, plan.current)) gl.shadowMap.needsUpdate = true
       built?.update(live.city * rise, plan.current, size.width, size.height)
 
@@ -205,6 +213,7 @@ export function City() {
       {city && <primitive object={city.group} />}
       {old && <primitive object={old.group} />}
       {built && <primitive object={built.group} />}
+      {churches && <primitive object={churches.group} />}
       {marks && <primitive object={marks.group} />}
     </>
   )

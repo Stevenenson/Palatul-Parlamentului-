@@ -24,6 +24,13 @@ export type Church = {
   at: [x: number, y: number, z: number]
   /** Footprints to highlight: points inside them, in model metres (the church, and the bell tower). */
   marks: [x: number, z: number][]
+  /**
+   * From which side the camera looks at it, as a horizontal direction (north, east) from the church to the
+   * camera: chosen so that the blocks of flats around it do not stand in front.
+   */
+  view: [north: number, east: number]
+  /** How close the camera comes, relative to the usual distance (small churches closer). */
+  near?: number
   /** The short line above the name. */
   moved: string
   address: string
@@ -43,6 +50,7 @@ export const CHURCHES: Church[] = [
       [482, 435],
       [473, 453],
     ],
+    view: [-0.6, 0.5],
     moved: 'Moved in 1985 · 289 m, 6.2 m lower',
     address: '4 Sapienței Street',
     history: [
@@ -59,6 +67,7 @@ export const CHURCHES: Church[] = [
     name: 'Antim Monastery',
     at: [-102, 22, 539],
     marks: [],
+    view: [-0.3, -0.9],
     moved: 'Moved in the 1980s · about 30 m',
     address: '29 Mitropolit Antim Ivireanul Street',
     history: [
@@ -74,6 +83,8 @@ export const CHURCHES: Church[] = [
     name: 'Schitul Maicilor',
     at: [-257, 16, 386],
     marks: [[-256, 385]],
+    view: [-0.6, 0.5],
+    near: 0.72,
     moved: 'Moved in 1982 · 245 m',
     address: '49 Antim Ivireanul Street',
     history: [
@@ -90,6 +101,7 @@ export const CHURCHES: Church[] = [
     name: 'Sfântul Ilie-Rahova Church',
     at: [-105, 22, 831],
     marks: [[-105, 832]],
+    view: [0.6, 0.7],
     moved: 'Moved in the 1980s · 51 m',
     address: 'Sfântul Ilie Street',
     history: [
@@ -105,6 +117,7 @@ export const CHURCHES: Church[] = [
     name: 'Sfântul Ioan Nou Church',
     at: [292, 20, 1335],
     marks: [[296, 1336]],
+    view: [0.7, -0.6],
     moved: 'Moved in the 1980s',
     address: '39 Ion C. Brătianu Boulevard',
     history: [
@@ -126,6 +139,7 @@ export const CHURCHES: Church[] = [
     name: 'Olari Church',
     at: [1380, 22, 2179],
     marks: [[1381, 2180]],
+    view: [-0.5, -0.8],
     moved: 'Moved in 1982 · about 80 m',
     address: '6 Olari Street',
     history: [

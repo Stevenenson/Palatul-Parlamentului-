@@ -1,58 +1,24 @@
 import {
   Color,
   DoubleSide,
-  ExtrudeGeometry,
   Group,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   RingGeometry,
-  Shape,
-  Vector2,
 } from 'three'
 import type { Church } from '../../content/churches'
 import { PALACE } from '../palace/massing'
-import type { CityData } from './buildCity'
 
 /**
- * The moved churches, picked out on today's city: their OpenStreetMap footprints redrawn in bronze, a little
- * taller and wider than the white model, and a thin ring on the ground that breathes slowly. All of it shows only
- * while "Moved churches" is on; the open church is brighter, the others step back.
+ * The moved churches, picked out on today's city: a bronze ring on the ground around each one, with a second ring
+ * that breathes slowly outwards. It shows only while "Moved churches" is on; the open church's ring is the
+ * strongest, the others step back. The churches themselves are detailed models (`buildChurches.ts`).
  */
 
 const BRONZE = new Color('#b0824a')
 const BRONZE_LIGHT = new Color('#d8a25c')
-
-type P = [number, number]
-
-const ringOf = (flat: number[]): P[] => {
-  const out: P[] = []
-  for (let i = 0; i + 1 < flat.length; i += 2) out.push([flat[i] / 10, flat[i + 1] / 10])
-  return out
-}
-
-function inside(p: P, ring: P[]) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]
-    const b = ring[j]
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-  }
-  return hit
-}
-
-/** A footprint raised to `height`, slightly grown around its middle so it covers the white volume. */
-function volume(ring: P[], height: number) {
-  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length
-  const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length
-  const grow = 1.06
-  // Shape space (x, −z), extruded along its own z, then turned so that the extrusion goes up.
-  const shape = new Shape(ring.map(([x, z]) => new Vector2(cx + (x - cx) * grow, -(cz + (z - cz) * grow))))
-  const geometry = new ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
-  geometry.rotateX(-Math.PI / 2)
-  return geometry
-}
 
 export type ChurchMarks = {
   group: Group
@@ -61,7 +27,7 @@ export type ChurchMarks = {
   dispose: () => void
 }
 
-export function buildChurchMarks(city: CityData, churches: Church[]): ChurchMarks {
+export function buildChurchMarks(churches: Church[]): ChurchMarks {
   const group = new Group()
   group.position.y = PALACE.ground
   group.visible = false
@@ -78,17 +44,7 @@ export function buildChurchMarks(city: CityData, churches: Church[]): ChurchMark
     const pulseMaterial = ringMaterial.clone()
     const item = new Group()
 
-    for (const point of church.marks) {
-      for (const [tall, outer] of city.buildings) {
-        const ring = ringOf(outer)
-        if (!inside(point, ring)) continue
-        const mesh = new Mesh(volume(ring, tall / 10 + 0.8), material)
-        mesh.renderOrder = 2
-        item.add(mesh)
-        break
-      }
-    }
-
+    // The churches themselves are detailed models (`buildChurches.ts`); here only the ring on the ground.
     const ring = new Mesh(new RingGeometry(26, 27.6, 64), ringMaterial)
     ring.rotation.x = -Math.PI / 2
     ring.position.set(church.at[0], 0.6, church.at[2])

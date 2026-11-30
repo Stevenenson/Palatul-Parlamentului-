@@ -186,6 +186,13 @@ Site-ul devine suportul unei prezentări de arhitectură: juriul îl deschide pe
   address, a short sourced history and ← → to the next church. Esc, ✕, a click on the model or a scroll close it.
   Olari, 2.3 km east, needed a patch of the city (`fetch-city.mjs --patch` → `oras-olari.json`, 18 kB gzip).
 
+- [x] **Step 20 — Detailed models of the moved churches.** The six churches are no longer white OSM boxes: a
+  parametric builder (`src/three/city/buildChurches.ts`) draws each one from a spec read off present-day Commons
+  photos — trefoil plans, apses, brâu, blind arcades and windows, drums with domes, bulbs or cones, crosses, porch
+  columns (Antim), a clock tower (Ilie-Rahova), brick-and-plaster bands (Mihai Vodă and its separate bell tower).
+  Each model is fitted to its OSM footprint (size and axis); the plain volumes and building parts are left out.
+  The close-up camera now comes from each church's open side (`view`) and closer (`near`), and can be turned.
+
 Abateri față de planul Pasului 14: n-am folosit ArcGIS, ci aceleași date OpenStreetMap, desenate în scena
 noastră, ca trecerea de la oraș la palat să fie o singură mișcare de cameră și ca pagina să nu depindă de un
 serviciu extern. Orașul nu aruncă umbre. Textul primului ecran s-a împărțit în două secțiuni: titlul în oraș,

@@ -37,14 +37,21 @@ const FAR = 4200
 const FAR_CITY = 9000
 /** How long the camera takes to reach a church, and to come back, in seconds. */
 const FOCUS_SECONDS = 1.3
-/** From where we look at a church: south-east, about 35° down, like the city view. */
-const FOCUS_DIRECTION = new Vector3(-0.6, 0.62, 0.5).normalize()
+/** How steeply we look down at a church (sine of the angle). */
+const FOCUS_DOWN = 0.55
+const focusDirection = new Vector3()
 
 /** The camera on a moved church: closer on wide screens, a bit further on phones (the sheet covers the bottom). */
 function churchPose(index: number, narrow: boolean, out: Pose) {
-  const [x, , z] = CHURCHES[index].at
-  out.target.set(x, PALACE.ground + 6, z)
-  out.position.copy(out.target).addScaledVector(FOCUS_DIRECTION, narrow ? 430 : 380)
+  const church = CHURCHES[index]
+  const [x, , z] = church.at
+  const [north, east] = church.view
+  // The church's own side (`view`), about 33° down.
+  const flat = Math.hypot(north, east) || 1
+  const across = Math.sqrt(1 - FOCUS_DOWN * FOCUS_DOWN)
+  focusDirection.set((north / flat) * across, FOCUS_DOWN, (east / flat) * across)
+  out.target.set(x, PALACE.ground + 8, z)
+  out.position.copy(out.target).addScaledVector(focusDirection, (narrow ? 175 : 125) * (church.near ?? 1))
   out.fov = 30
 }
 
@@ -356,8 +363,8 @@ export function CameraRig() {
     const nearestIndex = Math.round(MathUtils.clamp(live.t, 0, lastStop))
     const stop = STOPS[nearestIndex]
     const atStop = !r.flight && Math.abs(live.t - nearestIndex) < 0.02
-    // On a church, the frame is the church's own: no rotation or zoom of the user on top.
-    const orbitable = atStop && stop.kind !== 'room' && focus === 0
+    // On a church the visitor can turn and zoom too, once the camera has arrived; while it flies, nothing on top.
+    const orbitable = atStop && stop.kind !== 'room' && (focus === 0 || focus === 1)
     if (!orbitable && !live.dragging) {
       r.yaw = MathUtils.damp(r.yaw, 0, 5, dt)
       r.pitch = MathUtils.damp(r.pitch, 0, 5, dt)
