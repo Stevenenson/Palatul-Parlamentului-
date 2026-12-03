@@ -66,9 +66,14 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
     dialog.current?.showModal()
   }
 
+  // The full-size video's dialog sits inside this card, so its events bubble up here. They belong to the video's own
+  // controls (play, timeline, volume, full screen): the swipe must neither capture the pointer nor read a drag
+  // along the timeline as a swipe to the next video.
+  const inDialog = (event: PointerEvent<HTMLElement>) => Boolean((event.target as HTMLElement).closest('dialog'))
+
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // Butoanele rămân butoane; gestul pornește doar de pe restul cardului.
-    if ((event.target as HTMLElement).closest('button')) return
+    if (inDialog(event) || (event.target as HTMLElement).closest('button')) return
     if (swipeStart(event.clientX)) event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -77,9 +82,15 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
       className="recording"
       aria-label={`Videos from ${room.name}`}
       onPointerDown={onPointerDown}
-      onPointerMove={(event) => swipeMove(event.clientX)}
-      onPointerUp={swipeEnd}
-      onPointerCancel={swipeCancel}
+      onPointerMove={(event) => {
+        if (!inDialog(event)) swipeMove(event.clientX)
+      }}
+      onPointerUp={(event) => {
+        if (!inDialog(event)) swipeEnd()
+      }}
+      onPointerCancel={(event) => {
+        if (!inDialog(event)) swipeCancel()
+      }}
     >
       <div className="recording__top">
         <p className="recording__count">

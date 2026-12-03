@@ -367,6 +367,23 @@ try {
     await page.waitForSelector('#sala-unirii dialog[open] video[controls]', { timeout: 3000 })
     const hologram = await page.evaluate(() => window.__tour.playing['sala-unirii']()[0])
     expect(!hologram, 'holograma a continuat să ruleze sub casetă')
+    // The video's own controls must get the pointer: the card's swipe (the dialog sits inside the card) once
+    // captured it, so play, the timeline and full screen did nothing, and a drag along the timeline changed video.
+    const before = await page.locator('#sala-unirii .recording__count').textContent()
+    await page.evaluate(() => {
+      const video = document.querySelector('#sala-unirii dialog[open] video')
+      window.__videoUps = 0
+      video.addEventListener('pointerup', () => (window.__videoUps += 1))
+    })
+    const box = await page.locator('#sala-unirii dialog[open] video').boundingBox()
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5, { steps: 6 })
+    const swiped = await page.evaluate(() => window.__tour.live.swipe)
+    await page.mouse.up()
+    expect(swiped === 0, `a drag inside the full-size video moved the hologram (${swiped})`)
+    expect((await page.evaluate(() => window.__videoUps)) > 0, 'the full-size video did not get the pointer')
+    expect((await page.locator('#sala-unirii .recording__count').textContent()) === before, 'a drag on the video changed video')
     await page.click('#sala-unirii dialog[open] .btn')
     expect((await page.locator('#sala-unirii dialog[open]').count()) === 0, 'caseta nu s-a închis')
     await page.click('#sala-unirii .icon-btn[aria-label="Play the video"]')
