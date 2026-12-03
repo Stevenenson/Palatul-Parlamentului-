@@ -366,11 +366,80 @@ function plenary(parts: Parts, room: RoomSpec) {
   parts.add('gold', ...floorFrame(L - 20.6, D - 13.6, 0.2, 0, 0.06, 1.5))
 }
 
+/**
+ * The teachers' room, made for the tour (not a hall of the palace): a small screening room in the palace's style,
+ * with oak wainscot, pilasters and sconces, a coffered ceiling, rows of chairs facing a low stage, and the hologram
+ * on the stage in front of a curtain.
+ */
+function salon(parts: Parts, room: RoomSpec) {
+  const [L, H, D] = room.size
+  addEnvelope(parts, L, H, D)
+  const sides: Side[] = ['-x', '+x', '-z', '+z']
+
+  // Oak wainscot with framed fields, and a moulded rail on top.
+  for (const side of sides) {
+    const run = side.endsWith('z') ? L : D
+    parts.add('wood', wallBox(side, L, D, 0, 0.45, run, 2.3, 0.08))
+    parts.add('woodDark', wallBox(side, L, D, 0, 2.75, run, 0.14, 0.16))
+    const fields = Math.floor(run / 2.4)
+    for (let i = 0; i < fields; i++) {
+      const u = -run / 2 + (i + 0.5) * (run / fields)
+      parts.add('woodDark', ...wallFrame(side, L, D, u, 0.75, run / fields - 0.7, 1.7, 0.08, 0.12))
+    }
+  }
+
+  // Pilasters with sconces on the long walls; three arched windows with curtains on one of them.
+  for (let i = 0; i < 6; i++) {
+    const x = -L / 2 + 1.6 + (i * (L - 3.2)) / 5
+    for (const side of ['-z', '+z'] as Side[]) {
+      parts.add('trim', wallBox(side, L, D, x, 0, 0.8, H - 1.15, 0.2))
+      addSconce(parts, side, L, D, x, 3.6)
+    }
+  }
+  for (const x of [-6.3, -1.9, 2.5]) {
+    parts.add('glow', onWall('+z', L, D, x, 3.1, 2, 4.2, { arched: true, inset: 0.12 }))
+    addCurtains(parts, '+z', L, D, x, 3.1, 2, 4.2)
+  }
+
+  // A coffered ceiling and two chandeliers over the seats.
+  addCoffers(parts, L - 1, D - 1, 0, H, 0, 3)
+  addChandelier(parts, -6, H - 0.6, 0, 1.1, 1.5)
+  addChandelier(parts, -0.5, H - 0.6, 0, 1.1, 1.5)
+
+  // The stage at the front, with a gilded edge, and a curtain on the wall behind it.
+  const [hx, hy] = room.hologram.at
+  parts.add('woodDark', box(6, hy, D - 4, hx + 1, 0, 0))
+  parts.add('gold', box(0.08, 0.06, D - 4, hx - 2, hy - 0.06, 0))
+  // The curtain hangs in folds: narrow strips standing alternately further out from the wall.
+  const folds = 22
+  for (let i = 0; i < folds; i++) {
+    const u = -(D - 3) / 2 + ((i + 0.5) * (D - 3)) / folds
+    parts.add('drape', wallBox('+x', L, D, u, 0.3, (D - 3) / folds + 0.02, H - 1.6, i % 2 ? 0.28 : 0.46))
+  }
+  parts.add('gold', wallBox('+x', L, D, 0, H - 1.5, D - 2.6, 0.25, 0.4))
+
+  // A carpet down the middle, and four rows of chairs on each side of it, facing the stage.
+  parts.add('accent', floorPlane(L - 8, 2.2, -1.5, 0.05, 0))
+  parts.add('gold', ...floorFrame(L - 8, 2.2, 0.1, -1.5, 0.06, 0))
+  for (let row = 0; row < 4; row++) {
+    const x = -8 + row * 2
+    for (const sideZ of [-1, 1]) {
+      for (let k = 0; k < 4; k++) {
+        const z = sideZ * (1.9 + k * 1.1)
+        parts.add('accent', box(0.62, 0.12, 0.62, x, 0.44, z))
+        parts.add('woodDark', box(0.1, 0.85, 0.62, x - 0.3, 0.44, z), box(0.5, 0.44, 0.5, x, 0, z))
+        parts.add('gold', box(0.12, 0.05, 0.66, x - 0.3, 1.29, z))
+      }
+    }
+  }
+}
+
 const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void> = {
   gallery,
   hall,
   round,
   plenary,
+  salon,
 }
 
 export type BuiltRoom = { group: Group; accent: MeshStandardMaterial; dispose: () => void }

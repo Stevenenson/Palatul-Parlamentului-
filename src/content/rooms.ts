@@ -48,7 +48,12 @@ export type RoomSpec = {
   floor: Vec3
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
-  style: 'gallery' | 'hall' | 'round' | 'plenary'
+  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'salon'
+  /**
+   * `true` for a room made for this tour, not one of the palace's halls: it has no place on the map of the
+   * halls and is not counted among them.
+   */
+  special?: boolean
   /**
    * Poziția camerei și punctul privit, relative la centrul pardoselii. `phone`: a closer frame for narrow
    * screens, where the panel of text covers the lower half and the video should still fill the upper one.
@@ -211,7 +216,37 @@ export const ROOMS: RoomSpec[] = [
     ]),
     photos: [],
   },
+  {
+    // Not a hall of the palace: a small screening room drawn for this tour, for the interviews with teachers.
+    id: 'sala-profesorilor',
+    name: "The Teachers' Room",
+    note: 'A room made for this tour, in the style of the palace',
+    text: "This is not one of the palace's halls. It is a small room drawn for this tour, in the palace's style, where the interviews with teachers are shown.",
+    facts: [],
+    accent: '#8a3d52',
+    floor: [110, 12, 30],
+    size: [22, 9, 18],
+    style: 'salon',
+    special: true,
+    camera: { eye: [-10.2, 4.4, 1.6], look: [6, 3.9, 0], fov: 50, phone: { eye: [-6.5, 4.6, 0.8], look: [6, 5.2, 0] } },
+    hologram: { kind: 'table', at: [6, 0.3, 0], yaw: -Math.PI / 2, width: 5.4 },
+    // From the user's "Profesori" folder (3 December 2026), converted to H.264 at 360×640.
+    recordings: [
+      {
+        id: 'profesori-1',
+        title: "A teacher's view · 1",
+        who: 'Interview, filmed in a classroom',
+        text: 'A short interview with a teacher. Turn the sound on to listen.',
+        media: { kind: 'video', src: `${MEDIA}videos/profesori-1.mp4`, poster: `${MEDIA}videos/profesori-1.jpg` },
+        demo: false,
+      },
+    ],
+    photos: [],
+  },
 ]
+
+/** The palace's real halls, without the rooms made for the tour (`special`). */
+export const HALLS = ROOMS.filter((room) => !room.special)
 
 /** Din introducerea aceluiași articol; unde articolul dă două valori, e folosită cea din introducere. */
 export const PALACE_FACTS = [

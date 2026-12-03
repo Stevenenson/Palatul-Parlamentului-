@@ -156,6 +156,9 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
     uniforms.mapB.value = b.texture
     containFit(a.aspect, shape, uniforms.fitA.value)
     containFit(b.aspect, shape, uniforms.fitB.value)
+    uniforms.decodeA.value = a.video ? 1 : 0
+    uniforms.decodeB.value = b.video ? 1 : 0
+    uniforms.panelAspect.value = shape
     uniforms.shift.value = shift
     uniforms.power.value = s.power
     beam.opacity = 0.13 * s.power

@@ -634,7 +634,8 @@ try {
   await check('fără WebGL, pagina spune ce lipsește și arată filmările în carduri', async () => {
     await bare.waitForSelector('.notice', { timeout: 8000 })
     expect((await bare.locator('.stage canvas').count()) === 0, 'scena a fost totuși montată')
-    expect((await bare.locator('.recording__media').count()) === 4, 'cardurile nu arată filmările')
+    // One card per room: the four halls and the teachers' room.
+    expect((await bare.locator('.recording__media').count()) === 5, 'cardurile nu arată filmările')
     expect((await bare.locator('#sala-unirii video.recording__media').count()) === 1, 'filmarea video nu are player')
     await bare.click('.topbar__nav a[href="#harta"]')
     const tops = await bare.evaluate(() => window.__tour.anchors())
