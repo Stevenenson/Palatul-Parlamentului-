@@ -92,6 +92,18 @@ function testRecordings(
   }))
 }
 
+/** A real interview about the architecture, from `public/media/videos/arhitectura-<n>.mp4` (+ poster `.jpg`). */
+function architectureVideo(n: number): Recording {
+  return {
+    id: `arhitectura-${n}`,
+    title: `On the architecture · ${n}`,
+    who: 'Interview, filmed outdoors',
+    text: 'A short interview about the architecture of the palace. Turn the sound on to listen.',
+    media: { kind: 'video', src: `${MEDIA}videos/arhitectura-${n}.mp4`, poster: `${MEDIA}videos/arhitectura-${n}.jpg` },
+    demo: false,
+  }
+}
+
 export const ROOMS: RoomSpec[] = [
   {
     id: 'galeria-de-onoare',
@@ -110,11 +122,13 @@ export const ROOMS: RoomSpec[] = [
     style: 'gallery',
     camera: { eye: [-11.5, 3.5, 1.3], look: [0, 3.2, 0], fov: 46 },
     hologram: { kind: 'table', at: [0, 0, 0], yaw: -Math.PI / 2, width: 5 },
-    recordings: testRecordings('galeria', [
-      'The first video goes here: what someone feels seeing the gallery for the first time.',
-      'The second video goes here: how the gallery was built and from what materials.',
-      'The third video goes here: what the gallery is used for today.',
-    ]),
+    // The first two are real interviews on the palace's architecture (supplied by the user, 1 December 2026,
+    // from their "arhitecture" folder); names and summaries are still to come. The third slot stays a test.
+    recordings: [
+      architectureVideo(1),
+      architectureVideo(2),
+      testRecordings('galeria', ['', '', 'The third video goes here: what the gallery is used for today.'])[2],
+    ],
     photos: [],
     // De confirmat de utilizator că panorama e din Galeria de Onoare (coloane de marmură albă, covor roșu).
     streetView: artsView(
