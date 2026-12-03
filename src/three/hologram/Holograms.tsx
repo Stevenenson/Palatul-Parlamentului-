@@ -59,7 +59,8 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
   const panel = useRef<Mesh>(null)
   const wall = room.hologram.kind === 'wall'
   const width = wall ? room.hologram.width - 0.3 : room.hologram.width
-  const height = wall ? (room.hologram.width * 9) / 16 - 0.3 : room.hologram.width * 0.72
+  // Over a plinth the panel is as tall as it is wide: the interviews are filmed upright.
+  const height = wall ? (room.hologram.width * 9) / 16 - 0.3 : room.hologram.width
 
   const { material, uniforms } = useMemo(
     () => createHologramMaterial(room.accent, wall ? 0 : 0.3),
@@ -141,16 +142,14 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
     // Rama de pe perete are forma ei; panoul de deasupra soclului ia forma filmării din față.
     const shape = wall
       ? width / height
-      : MathUtils.clamp(MathUtils.lerp(a.aspect, b.aspect, shift), 0.5, (width * 1.25) / height)
+      : MathUtils.clamp(MathUtils.lerp(a.aspect, b.aspect, shift), 0.5, 16 / 9)
     if (panel.current && !wall) panel.current.scale.x = (shape * height) / width
     uniforms.mapA.value = a.texture
     uniforms.mapB.value = b.texture
     containFit(a.aspect, shape, uniforms.fitA.value)
     containFit(b.aspect, shape, uniforms.fitB.value)
     uniforms.shift.value = shift
-    uniforms.time.value += dt
     uniforms.power.value = s.power
-    uniforms.motion.value = live.reducedMotion ? 0 : 1
     beam.opacity = 0.13 * s.power
     if (group.current) group.current.visible = s.power > 0.01
 

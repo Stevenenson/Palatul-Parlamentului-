@@ -49,8 +49,11 @@ export type RoomSpec = {
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
   style: 'gallery' | 'hall' | 'round' | 'plenary'
-  /** Poziția camerei și punctul privit, relative la centrul pardoselii. */
-  camera: { eye: Vec3; look: Vec3; fov: number }
+  /**
+   * Poziția camerei și punctul privit, relative la centrul pardoselii. `phone`: a closer frame for narrow
+   * screens, where the panel of text covers the lower half and the video should still fill the upper one.
+   */
+  camera: { eye: Vec3; look: Vec3; fov: number; phone?: { eye: Vec3; look: Vec3 } }
   hologram: {
     kind: 'table' | 'wall'
     /** Baza hologramei, relativă la centrul pardoselii. */
@@ -120,8 +123,8 @@ export const ROOMS: RoomSpec[] = [
     floor: [0, 2, 100],
     size: [150, 11, 18],
     style: 'gallery',
-    camera: { eye: [-11.5, 3.5, 1.3], look: [0, 3.2, 0], fov: 46 },
-    hologram: { kind: 'table', at: [0, 0, 0], yaw: -Math.PI / 2, width: 5 },
+    camera: { eye: [-13.2, 4.6, 1.5], look: [0, 4.4, 0], fov: 46, phone: { eye: [-11.2, 5, 0.9], look: [0, 5.2, 0] } },
+    hologram: { kind: 'table', at: [0, 0, 0], yaw: -Math.PI / 2, width: 6 },
     // The first two are real interviews on the palace's architecture (supplied by the user, 1 December 2026,
     // from their "arhitecture" folder); names and summaries are still to come. The third slot stays a test.
     recordings: [
@@ -149,8 +152,8 @@ export const ROOMS: RoomSpec[] = [
     floor: [0, 6, 20],
     size: [54, 15, 30],
     style: 'hall',
-    camera: { eye: [4, 4.8, 0], look: [-26, 5.8, 0], fov: 46 },
-    hologram: { kind: 'wall', at: [-26.92, 2, 0], yaw: Math.PI / 2, width: 16 },
+    camera: { eye: [3, 6.4, 0], look: [-26, 7.2, 0], fov: 46, phone: { eye: [4, 5.4, 0], look: [-26, 7.6, 0] } },
+    hologram: { kind: 'wall', at: [-26.92, 2, 0], yaw: Math.PI / 2, width: 20 },
     recordings: testRecordings('unirii', [
       'The first video goes here: a view on the size of the hall.',
       'The second video goes here: the story of the carpet and the glass ceiling.',
@@ -172,8 +175,8 @@ export const ROOMS: RoomSpec[] = [
     floor: [-110, 12, 30],
     size: [25, 10, 25],
     style: 'round',
-    camera: { eye: [0, 5.6, 11.7], look: [0, 1.9, 0], fov: 54 },
-    hologram: { kind: 'table', at: [0, 0, 0], yaw: 0, width: 4.6 },
+    camera: { eye: [0, 4.8, 11.2], look: [0, 3.7, 0], fov: 54, phone: { eye: [0, 4.6, 8.6], look: [0, 4.4, 0] } },
+    hologram: { kind: 'table', at: [0, 0, 0], yaw: 0, width: 4.4 },
     recordings: testRecordings('drepturi', [
       'The first video goes here: a first impression of the round table.',
       'The second video goes here: who the hall was first designed for.',
@@ -199,8 +202,8 @@ export const ROOMS: RoomSpec[] = [
     floor: [0, 28.2, 81],
     size: [60, 19.6, 34],
     style: 'plenary',
-    camera: { eye: [-11, 4.4, -7.5], look: [29.4, 9.8, 2.5], fov: 60 },
-    hologram: { kind: 'wall', at: [29.92, 2.6, 0], yaw: -Math.PI / 2, width: 21 },
+    camera: { eye: [6, 6.5, -2.5], look: [29.4, 9.4, 0.5], fov: 60, phone: { eye: [-6, 6, -4], look: [29.4, 9.4, 0] } },
+    hologram: { kind: 'wall', at: [29.92, 2.6, 0], yaw: -Math.PI / 2, width: 24 },
     recordings: testRecordings('cuza', [
       'The first video goes here: how the city looks from the loggia.',
       'The second video goes here: the history of the hall and its orchestra balcony.',

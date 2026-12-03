@@ -1,9 +1,9 @@
 import { Color, DoubleSide, ShaderMaterial, type Texture, Vector2 } from 'three'
 
 /**
- * Materialul hologramei: arată două filmări vecine care alunecă una după alta (`shift`),
- * păstrează proporțiile fiecăreia („contain”) și le dă aspect de proiecție: tentă în
- * culoarea sălii, linii de baleiaj, o pâlpâire fină și margini estompate.
+ * The hologram's material: two neighbouring videos that slide one after the other (`shift`), each kept at its own
+ * proportions ("contain"). The picture stays clean (no scan lines, sweep or flicker, so the people speaking are
+ * easy to watch): only a light tint in the hall's colour, a dark backing glass and soft edges.
  */
 
 const vertex = /* glsl */ `
@@ -20,10 +20,8 @@ const fragment = /* glsl */ `
   uniform vec2 fitA;
   uniform vec2 fitB;
   uniform float shift;
-  uniform float time;
   uniform float power;
   uniform float backing;
-  uniform float motion;
   uniform vec3 tint;
   varying vec2 vUv;
 
@@ -38,19 +36,15 @@ const fragment = /* glsl */ `
     vec4 media = x < 1.0 ? contain(mapA, vec2(x, vUv.y), fitA) : contain(mapB, vec2(x - 1.0, vUv.y), fitB);
 
     float luma = dot(media.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 projected = mix(media.rgb, tint * (0.3 + 1.15 * luma), 0.42);
-
-    float scan = 0.9 + 0.1 * sin(vUv.y * 420.0 - time * 5.0 * motion);
-    float flicker = 1.0 - 0.035 * motion * (0.5 + 0.5 * sin(time * 31.0));
-    float sweep = 0.07 * motion * smoothstep(0.06, 0.0, abs(fract(vUv.y - time * 0.11) - 0.5));
+    vec3 projected = mix(media.rgb, tint * (0.3 + 1.15 * luma), 0.12);
 
     // Sub filmare, un geam întunecat în tenta sălii: fără el imaginea s-ar pierde într-o sală luminoasă.
     vec3 glass = tint * 0.12;
-    vec3 color = mix(glass, projected * scan * flicker + tint * sweep, media.a);
-    float alpha = mix(backing, 0.96, media.a);
+    vec3 color = mix(glass, projected, media.a);
+    float alpha = mix(backing, 1.0, media.a);
 
-    float edge = smoothstep(0.0, 0.025, vUv.x) * smoothstep(0.0, 0.025, 1.0 - vUv.x)
-               * smoothstep(0.0, 0.035, vUv.y) * smoothstep(0.0, 0.035, 1.0 - vUv.y);
+    float edge = smoothstep(0.0, 0.012, vUv.x) * smoothstep(0.0, 0.012, 1.0 - vUv.x)
+               * smoothstep(0.0, 0.018, vUv.y) * smoothstep(0.0, 0.018, 1.0 - vUv.y);
 
     gl_FragColor = vec4(color, alpha * edge * power);
     #include <colorspace_fragment>
@@ -63,10 +57,8 @@ export type HologramUniforms = {
   fitA: { value: Vector2 }
   fitB: { value: Vector2 }
   shift: { value: number }
-  time: { value: number }
   power: { value: number }
   backing: { value: number }
-  motion: { value: number }
   tint: { value: Color }
 }
 
@@ -77,10 +69,8 @@ export function createHologramMaterial(accent: string, backing: number) {
     fitA: { value: new Vector2(1, 1) },
     fitB: { value: new Vector2(1, 1) },
     shift: { value: 0 },
-    time: { value: 0 },
     power: { value: 0 },
     backing: { value: backing },
-    motion: { value: 1 },
     // Tenta e culoarea sălii, deschisă spre alb ca filmarea să rămână lizibilă.
     tint: { value: new Color(accent).lerp(new Color('#e8f6ff'), 0.45) },
   }

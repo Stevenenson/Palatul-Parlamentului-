@@ -35,6 +35,8 @@ export const MATERIALS = {
   wood: new MeshStandardMaterial({ color: '#cfb894', roughness: 0.72 }),
   woodDark: new MeshStandardMaterial({ color: '#b39a73', roughness: 0.7 }),
   gold: new MeshStandardMaterial({ color: '#d9c28c', roughness: 0.45, metalness: 0.35 }),
+  /** Heavy curtains at the windows: a muted deep red. */
+  drape: new MeshStandardMaterial({ color: '#8e4436', roughness: 0.95 }),
   /** Ferestre, luminatoare și becuri: lumină proprie, fără umbrire. */
   glow: new MeshBasicMaterial({ color: '#fffaf0' }),
   sky: new MeshBasicMaterial({ color: '#eef4f7' }),
@@ -222,4 +224,88 @@ export function ring(inner: number, outer: number, y0: number, y1: number, segme
     new Vector2(inner, y0),
   ]
   return new LatheGeometry(profile, segments)
+}
+
+/**
+ * A coffered ceiling hung at `y`: a grid of ribs over a `w` × `d` area (X × Z) and a gilded rosette in each
+ * field. Returns the ribs (`trim`) and the rosettes (`gold`) apart.
+ */
+export function coffers(w: number, d: number, x: number, y: number, z: number, cell: number) {
+  const ribs: BufferGeometry[] = []
+  const roses: BufferGeometry[] = []
+  const nx = Math.max(1, Math.round(w / cell))
+  const nz = Math.max(1, Math.round(d / cell))
+  const cx = w / nx
+  const cz = d / nz
+  for (let i = 0; i <= nx; i++) ribs.push(box(0.28, 0.35, d, x - w / 2 + i * cx, y - 0.35, z))
+  for (let j = 0; j <= nz; j++) ribs.push(box(w, 0.35, 0.28, x, y - 0.35, z - d / 2 + j * cz))
+  for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < nz; j++) {
+      const rose = new CylinderGeometry(Math.min(cx, cz) * 0.16, Math.min(cx, cz) * 0.22, 0.12, 12)
+      rose.translate(x - w / 2 + (i + 0.5) * cx, y - 0.06, z - d / 2 + (j + 0.5) * cz)
+      roses.push(rose)
+    }
+  }
+  return { ribs, roses }
+}
+
+/**
+ * A balustrade standing on `y`: plinth, turned balusters and a hand rail, `h` tall. It runs from `from` to `to`
+ * along X at depth `at` (`along: 'x'`), or along Z at `x = at` (`along: 'z'`).
+ */
+export function balustrade(from: number, to: number, at: number, y: number, h = 1, along: 'x' | 'z' = 'x') {
+  const length = Math.abs(to - from)
+  const mid = (from + to) / 2
+  // Built along X around the origin, then turned and moved into place.
+  const parts: BufferGeometry[] = [box(length, 0.16, 0.36, 0, y, 0), box(length + 0.1, 0.14, 0.42, 0, y + h - 0.14, 0)]
+  const count = Math.max(2, Math.round(length / 0.32))
+  const profile = [
+    new Vector2(0, 0),
+    new Vector2(0.09, 0),
+    new Vector2(0.06, 0.18),
+    new Vector2(0.11, 0.42),
+    new Vector2(0.05, 0.66),
+    new Vector2(0.08, h - 0.3),
+    new Vector2(0, h - 0.3),
+  ]
+  for (let i = 0; i <= count; i++) {
+    parts.push(new LatheGeometry(profile, 6).translate(-length / 2 + (length * i) / count, y + 0.16, 0))
+  }
+  for (const part of parts) {
+    if (along === 'z') part.rotateY(Math.PI / 2).translate(at, 0, mid)
+    else part.translate(mid, 0, at)
+  }
+  return parts
+}
+
+/** A wall sconce: a gilded back plate and a lit globe in front of it. Returns the gold and glow parts. */
+export function sconce(side: Side, length: number, depth: number, u: number, y: number) {
+  const plate = wallBox(side, length, depth, u, y, 0.22, 0.5, 0.08)
+  const globe = new SphereGeometry(0.17, 10, 8)
+  const off = 0.32
+  if (side === '-z') globe.translate(u, y + 0.45, -depth / 2 + off)
+  else if (side === '+z') globe.translate(u, y + 0.45, depth / 2 - off)
+  else if (side === '-x') globe.translate(-length / 2 + off, y + 0.45, u)
+  else globe.translate(length / 2 - off, y + 0.45, u)
+  return { gold: [plate], glow: [globe] }
+}
+
+/** A flat rectangular frame lying on the floor (a carpet border), `band` wide, at height `y`. */
+export function floorFrame(w: number, d: number, band: number, x: number, y: number, z: number) {
+  return [
+    floorPlane(w, band, x, y, z - d / 2 + band / 2),
+    floorPlane(w, band, x, y, z + d / 2 - band / 2),
+    floorPlane(band, d - band * 2, x - w / 2 + band / 2, y, z),
+    floorPlane(band, d - band * 2, x + w / 2 - band / 2, y, z),
+  ]
+}
+
+/** A raised frame on a wall (panel moulding), `w` × `h`, with a bar `bar` wide. */
+export function wallFrame(side: Side, length: number, depth: number, u: number, y: number, w: number, h: number, bar = 0.12, out = 0.16) {
+  return [
+    wallBox(side, length, depth, u, y, w, bar, out),
+    wallBox(side, length, depth, u, y + h - bar, w, bar, out),
+    wallBox(side, length, depth, u - w / 2 + bar / 2, y, bar, h, out),
+    wallBox(side, length, depth, u + w / 2 - bar / 2, y, bar, h, out),
+  ]
 }

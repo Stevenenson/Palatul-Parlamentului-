@@ -7,9 +7,10 @@ export type Stop = StopInfo & { pose: Pose }
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
-function roomPose(room: RoomSpec): Pose {
+function roomPose(room: RoomSpec, narrow = false): Pose {
   const [fx, fy, fz] = room.floor
-  const { eye, look, fov } = room.camera
+  const { fov } = room.camera
+  const { eye, look } = (narrow && room.camera.phone) || room.camera
   return {
     position: v(fx + eye[0], fy + eye[1], fz + eye[2]),
     target: v(fx + look[0], fy + look[1], fz + look[2]),
@@ -122,6 +123,8 @@ export function setCityFrame(frame: CityFrame) {
     // Without the city's data there is no old neighbourhood either: the first stops show the palace.
     if (stop.kind === 'city') stop.pose = narrow ? CITY_NARROW : frame === 'none' ? EXTERIOR : CITY
     if (stop.kind === 'past') stop.pose = narrow ? PAST_NARROW : frame === 'none' ? EXTERIOR : PAST
+    // The halls have a closer frame on phones, so the video fills the screen above the text panel.
+    if (stop.room) stop.pose = roomPose(stop.room, narrow)
   }
 }
 
