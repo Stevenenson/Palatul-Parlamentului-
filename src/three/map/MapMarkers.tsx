@@ -67,8 +67,6 @@ export function MapMarkers() {
     const map = live.map
     const hovered = useTour.getState().hoverRoom
     ROOMS.forEach((room, i) => {
-      // A room made for the tour is not in the palace: no outline, no pin.
-      if (room.special) return
       const { lines, material } = outlines[i]
       material.opacity = map * (hovered === i ? 1 : 0.6)
       lines.visible = map > 0.02

@@ -24,8 +24,7 @@ export function MapSection() {
           </h2>
           <p>Pick a hall from the list or a pin on the model to go straight to it.</p>
           <ol className="legend">
-            {/* Only the palace's halls: a room made for the tour (`special`) has no place on this map. */}
-            {ROOMS.map((room, i) => !room.special && (
+            {ROOMS.map((room, i) => (
               <li key={room.id}>
                 <a
                   className="legend__item"
@@ -57,7 +56,7 @@ export function MapSection() {
       </div>
 
       <div className="pins" aria-hidden="true">
-        {ROOMS.map((room, i) => !room.special && (
+        {ROOMS.map((room, i) => (
           <a
             key={room.id}
             ref={(el) => {

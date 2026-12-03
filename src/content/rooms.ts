@@ -48,12 +48,7 @@ export type RoomSpec = {
   floor: Vec3
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
-  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'salon'
-  /**
-   * `true` for a room made for this tour, not one of the palace's halls: it has no place on the map of the
-   * halls and is not counted among them.
-   */
-  special?: boolean
+  style: 'gallery' | 'hall' | 'round' | 'plenary'
   /**
    * Poziția camerei și punctul privit, relative la centrul pardoselii. `phone`: a closer frame for narrow
    * screens, where the panel of text covers the lower half and the video should still fill the upper one.
@@ -112,6 +107,21 @@ function architectureVideo(n: number): Recording {
   }
 }
 
+/**
+ * An interview with a teacher, from `public/media/videos/profesori-<n>.mp4` (+ poster `.jpg`). The user confirmed
+ * on 3 December 2026 that the teacher agreed to be published.
+ */
+function teacherVideo(n: number): Recording {
+  return {
+    id: `profesori-${n}`,
+    title: `A teacher's view · ${n}`,
+    who: 'Interview, filmed in a classroom',
+    text: 'A short interview with a teacher. Turn the sound on to listen.',
+    media: { kind: 'video', src: `${MEDIA}videos/profesori-${n}.mp4`, poster: `${MEDIA}videos/profesori-${n}.jpg` },
+    demo: false,
+  }
+}
+
 export const ROOMS: RoomSpec[] = [
   {
     id: 'galeria-de-onoare',
@@ -128,7 +138,7 @@ export const ROOMS: RoomSpec[] = [
     floor: [0, 2, 100],
     size: [150, 11, 18],
     style: 'gallery',
-    camera: { eye: [-13.2, 4.6, 1.5], look: [0, 4.4, 0], fov: 46, phone: { eye: [-11.2, 5, 0.9], look: [0, 5.2, 0] } },
+    camera: { eye: [-13.2, 4.6, 1.5], look: [0, 4.4, 0], fov: 46, phone: { eye: [-11.8, 5.2, 0.9], look: [0, 5.9, 0] } },
     hologram: { kind: 'table', at: [0, 0, 0], yaw: -Math.PI / 2, width: 6 },
     // The first two are real interviews on the palace's architecture (supplied by the user, 1 December 2026,
     // from their "arhitecture" folder); names and summaries are still to come. The third slot stays a test.
@@ -180,13 +190,10 @@ export const ROOMS: RoomSpec[] = [
     floor: [-110, 12, 30],
     size: [25, 10, 25],
     style: 'round',
-    camera: { eye: [0, 4.8, 11.2], look: [0, 3.7, 0], fov: 54, phone: { eye: [0, 4.6, 8.6], look: [0, 4.4, 0] } },
+    camera: { eye: [0, 4.8, 11.2], look: [0, 3.7, 0], fov: 54, phone: { eye: [0, 4.8, 10.2], look: [0, 4.9, 0] } },
     hologram: { kind: 'table', at: [0, 0, 0], yaw: 0, width: 4.4 },
-    recordings: testRecordings('drepturi', [
-      'The first video goes here: a first impression of the round table.',
-      'The second video goes here: who the hall was first designed for.',
-      'The third video goes here: what meetings are held here now.',
-    ]),
+    // The hall for the interviews with teachers (the user's "Profesori" folder); more will be added later.
+    recordings: [teacherVideo(1)],
     photos: [],
     // De confirmat de utilizator că panorama e din Sala Drepturilor Omului (sală lambrisată în stejar).
     streetView: artsView(
@@ -216,37 +223,7 @@ export const ROOMS: RoomSpec[] = [
     ]),
     photos: [],
   },
-  {
-    // Not a hall of the palace: a small screening room drawn for this tour, for the interviews with teachers.
-    id: 'sala-profesorilor',
-    name: "The Teachers' Room",
-    note: 'A room made for this tour, in the style of the palace',
-    text: "This is not one of the palace's halls. It is a small room drawn for this tour, in the palace's style, where the interviews with teachers are shown.",
-    facts: [],
-    accent: '#8a3d52',
-    floor: [110, 12, 30],
-    size: [22, 9, 18],
-    style: 'salon',
-    special: true,
-    camera: { eye: [-10.2, 4.4, 1.6], look: [6, 3.9, 0], fov: 50, phone: { eye: [-6.5, 4.6, 0.8], look: [6, 5.2, 0] } },
-    hologram: { kind: 'table', at: [6, 0.3, 0], yaw: -Math.PI / 2, width: 5.4 },
-    // From the user's "Profesori" folder (3 December 2026), converted to H.264 at 360×640.
-    recordings: [
-      {
-        id: 'profesori-1',
-        title: "A teacher's view · 1",
-        who: 'Interview, filmed in a classroom',
-        text: 'A short interview with a teacher. Turn the sound on to listen.',
-        media: { kind: 'video', src: `${MEDIA}videos/profesori-1.mp4`, poster: `${MEDIA}videos/profesori-1.jpg` },
-        demo: false,
-      },
-    ],
-    photos: [],
-  },
 ]
-
-/** The palace's real halls, without the rooms made for the tour (`special`). */
-export const HALLS = ROOMS.filter((room) => !room.special)
 
 /** Din introducerea aceluiași articol; unde articolul dă două valori, e folosită cea din introducere. */
 export const PALACE_FACTS = [
