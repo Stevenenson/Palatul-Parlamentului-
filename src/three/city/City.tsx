@@ -44,6 +44,8 @@ function hideLabel(el: HTMLElement, i: number) {
  */
 export function City() {
   const [city, setCity] = useState<CityModel | null>(null)
+  /** The eastern strip out to Olari (`strip`), and the main model's own faded edge it replaces (`edge`). */
+  const [east, setEast] = useState<{ edge: CityModel; strip: CityModel } | null>(null)
   const [old, setOld] = useState<OldCity | null>(null)
   const [built, setBuilt] = useState<BuiltPlan | null>(null)
   const [marks, setMarks] = useState<ChurchMarks | null>(null)
@@ -63,6 +65,7 @@ export function City() {
   useEffect(() => {
     let cancelled = false
     let built: CityModel | null = null
+    let pieces: { edge: CityModel; strip: CityModel } | null = null
     let past: OldCity | null = null
     let drawing: BuiltPlan | null = null
     let picked: ChurchMarks | null = null
@@ -72,8 +75,17 @@ export function City() {
       .then(([data, before]) => {
         if (cancelled) return
         const test = before ? newerTest(before) : null
-        built = buildCity(data, test, churchFootprints(data, CHURCHES), churchParts(data, CHURCHES))
+        const skip = churchFootprints(data, CHURCHES)
+        const skipParts = churchParts(data, CHURCHES)
+        built = buildCity(data, test, skip, skipParts, data.main ? 'core' : 'all')
         setCity(built)
+        if (data.main) {
+          pieces = {
+            edge: buildCity(data, test, skip, skipParts, 'edge'),
+            strip: buildCity(data, test, skip, skipParts, 'strip'),
+          }
+          setEast(pieces)
+        }
         models = buildChurches(data, CHURCHES)
         setChurches(models)
         picked = buildChurchMarks(CHURCHES)
@@ -92,6 +104,8 @@ export function City() {
     return () => {
       cancelled = true
       built?.dispose()
+      pieces?.edge.dispose()
+      pieces?.strip.dispose()
       past?.dispose()
       drawing?.dispose()
       picked?.dispose()
@@ -107,6 +121,7 @@ export function City() {
   )
 
   useFrame((frame, delta) => {
+    const eastPieces = east
     const fog = scene.fog as Fog | null
     if (fog) {
       fog.near = MathUtils.lerp(FOG_NEAR[0], FOG_FAR[0], live.city)
@@ -130,9 +145,15 @@ export function City() {
       else if (wanted > plan.current) plan.current = Math.min(1, plan.current + dt / 1.3)
       else plan.current = Math.max(0, plan.current - dt / 0.35)
       live.plan = plan.current
-      city.update(live.city * rise, old ? newerAt(live.era) : 1)
+      const era = old ? newerAt(live.era) : 1
+      city.update(live.city * rise, era)
+      // The eastern strip, out to Olari, rises only with "Moved churches" on (`churchesShown`, eased below);
+      // until then the main model ends on its own soft edge.
+      const stripShown = churchesShown.current
+      eastPieces?.edge.update(live.city * rise * (1 - stripShown), era)
+      eastPieces?.strip.update(live.city * rise * stripShown, era)
       // All six churches stand where they were moved to: they belong to the present, like the newer half.
-      churches?.update(live.city * rise * (old ? newerAt(live.era) : 1))
+      churches?.update(live.city * rise * era, stripShown)
       if (old && old.update(live.city * rise, live.era, plan.current)) gl.shadowMap.needsUpdate = true
       built?.update(live.city * rise, plan.current, size.width, size.height)
 
@@ -221,6 +242,8 @@ export function City() {
   return (
     <>
       {city && <primitive object={city.group} />}
+      {east && <primitive object={east.edge.group} />}
+      {east && <primitive object={east.strip.group} />}
       {old && <primitive object={old.group} />}
       {built && <primitive object={built.group} />}
       {churches && <primitive object={churches.group} />}

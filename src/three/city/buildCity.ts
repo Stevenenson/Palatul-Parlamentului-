@@ -58,6 +58,8 @@ export type CityData = {
   hedges?: Line[]
   /** Copacii, câte unul: `[x, z, x, z, …]` */
   trees?: number[]
+  /** Set when the eastern strip is merged in: how many items of each list came from the main area. */
+  main?: Record<string, number>
 }
 
 const WALL = '#f5f3ee'
@@ -81,15 +83,32 @@ const EXTENT = { x: 0, z: 190, rx: 1080, rz: 1400 }
  */
 const STRIP = { x: 515, z: 2010, hx: 1230, hz: 740 }
 
-/** 1 în mijlocul machetei, 0 la marginea ei. */
-function reach(x: number, z: number) {
+/** 1 in the middle of the main model, 0 at its edge (the ellipse alone). */
+export function mainReach(x: number, z: number) {
   const d = Math.hypot((x - EXTENT.x) / EXTENT.rx, (z - EXTENT.z) / EXTENT.rz)
-  const ellipse = 1 - MathUtils.smoothstep(d, 0.7, 1)
+  return 1 - MathUtils.smoothstep(d, 0.7, 1)
+}
+
+function stripReach(x: number, z: number) {
   const u = Math.abs(x - STRIP.x) / STRIP.hx
   const v = Math.abs(z - STRIP.z) / STRIP.hz
-  const strip = 1 - MathUtils.smoothstep(Math.pow(u ** 4 + v ** 4, 0.25), 0.72, 1)
-  return Math.max(ellipse, strip)
+  return 1 - MathUtils.smoothstep(Math.pow(u ** 4 + v ** 4, 0.25), 0.72, 1)
 }
+
+/** 1 in the middle of the model, 0 at its edge, with the eastern strip. */
+const fullReach = (x: number, z: number) => Math.max(mainReach(x, z), stripReach(x, z))
+
+/** A point the eastern strip reaches further than the main model does. */
+const onStripEdge = (x: number, z: number) => stripReach(x, z) > mainReach(x, z) + 0.01
+
+/**
+ * Which piece of today's city to build. The eastern strip (out to Olari) is shown only with "Moved churches" on:
+ * - `core`: the main model where the strip changes nothing (always there);
+ * - `edge`: main items the strip would raise, faded at the main model's own edge (shown while the strip is off);
+ * - `strip`: those same items at full reach, plus the strip itself (shown while it is on);
+ * - `all`: everything at once.
+ */
+export type Piece = 'all' | 'core' | 'edge' | 'strip'
 
 /** Un număr între 0 și 1, mereu același pentru același punct. */
 function noise(x: number, z: number, salt = 0) {
@@ -129,7 +148,33 @@ function triangles(outer: Vector2[], holes: Vector2[][], each: (a: Vector2, b: V
 const FOOT = 0.84
 
 /** Which half of the city a builder draws: what stood before the Civic Centre, or what came with it. */
-type Pick = { newer: boolean; test: NewerTest | null; skip?: Set<number>; skipParts?: Set<number> }
+type Pick = {
+  newer: boolean
+  test: NewerTest | null
+  skip?: Set<number>
+  skipParts?: Set<number>
+  reach: (x: number, z: number) => number
+  /** Whether this piece draws item `index` of list `list`, sampled at `(x, z)`. */
+  keep: (list: string, index: number, x: number, z: number) => boolean
+  /** The cathedral and the axis of the composition: drawn once, with the core. */
+  extras: boolean
+}
+
+type PieceRule = { reach: Pick['reach']; keep: Pick['keep']; extras: boolean }
+
+function pieceOf(data: CityData, piece: Piece): PieceRule {
+  const fromStrip = (list: string, index: number) => index >= (data.main?.[list] ?? Infinity)
+  switch (piece) {
+    case 'core':
+      return { reach: mainReach, extras: true, keep: (l, i, x, z) => !fromStrip(l, i) && !onStripEdge(x, z) }
+    case 'edge':
+      return { reach: mainReach, extras: false, keep: (l, i, x, z) => !fromStrip(l, i) && onStripEdge(x, z) }
+    case 'strip':
+      return { reach: fullReach, extras: false, keep: (l, i, x, z) => fromStrip(l, i) || onStripEdge(x, z) }
+    default:
+      return { reach: fullReach, extras: true, keep: () => true }
+  }
+}
 
 const pickBuilding = (pick: Pick, ring: Ring, height: number) =>
   pick.test ? pick.test.building(ring, height) === pick.newer : !pick.newer
@@ -178,8 +223,9 @@ function buildBuildings(data: CityData, pick: Pick) {
   }
 
   for (const [index, [tall, outer, ...holes]] of data.buildings.entries()) {
-    const k = reach(outer[0] / 10, outer[1] / 10)
-    if (k < 0.04 || pick.skip?.has(index) || !pickBuilding(pick, outer, tall / 10)) continue
+    const k = pick.reach(outer[0] / 10, outer[1] / 10)
+    if (k < 0.04 || pick.skip?.has(index) || !pick.keep('buildings', index, outer[0] / 10, outer[1] / 10)) continue
+    if (!pickBuilding(pick, outer, tall / 10)) continue
     const top = Math.max(1.5, (tall / 10) * k)
     walls(outer, 0, top, false)
     for (const hole of holes) walls(hole, 0, top, true)
@@ -187,8 +233,9 @@ function buildBuildings(data: CityData, pick: Pick) {
   }
 
   for (const [index, [tall, from, outer]] of (data.parts ?? []).entries()) {
-    const k = reach(outer[0] / 10, outer[1] / 10)
-    if (k < 0.04 || pick.skipParts?.has(index) || !pickPoint(pick, outer[0] / 10, outer[1] / 10)) continue
+    const k = pick.reach(outer[0] / 10, outer[1] / 10)
+    if (k < 0.04 || pick.skipParts?.has(index) || !pick.keep('parts', index, outer[0] / 10, outer[1] / 10)) continue
+    if (!pickPoint(pick, outer[0] / 10, outer[1] / 10)) continue
     const base = (from / 10) * k
     const top = Math.max(base + 1, (tall / 10) * k)
     walls(outer, base, top, false)
@@ -213,15 +260,16 @@ function buildGround(data: CityData, pick: Pick) {
   const mixed = new Color()
 
   const vertex = (x: number, y: number, z: number, color: Color) => {
-    mixed.copy(paper).lerp(color, reach(x, z))
+    mixed.copy(paper).lerp(color, pick.reach(x, z))
     positions.push(x, y, z)
     colors.push(mixed.r, mixed.g, mixed.b)
   }
 
-  const fill = (rings: Ring[] | undefined, y: number, hex: string) => {
+  const fill = (list: string, rings: Ring[] | undefined, y: number, hex: string) => {
     const color = new Color(hex)
-    for (const ring of rings ?? []) {
-      if (reach(ring[0] / 10, ring[1] / 10) < 0.02) continue
+    for (const [index, ring] of (rings ?? []).entries()) {
+      if (pick.reach(ring[0] / 10, ring[1] / 10) < 0.02) continue
+      if (!pick.keep(list, index, ring[0] / 10, ring[1] / 10)) continue
       // A surface belongs to the half its middle falls in (a park can start outside the cleared area).
       let cx = 0
       let cz = 0
@@ -285,10 +333,11 @@ function buildGround(data: CityData, pick: Pick) {
     }
   }
 
-  const strips = (lines: Line[] | undefined, y: number, hex: string, always = false) => {
+  const strips = (list: string, lines: Line[] | undefined, y: number, hex: string, always = false) => {
     const color = new Color(hex)
-    for (const line of lines ?? []) {
-      if (reach(line[1] / 10, line[2] / 10) < 0.02) continue
+    for (const [index, line] of (lines ?? []).entries()) {
+      if (pick.reach(line[1] / 10, line[2] / 10) < 0.02) continue
+      if (!pick.keep(list, index, line[1] / 10, line[2] / 10)) continue
       // A line belongs to the half its middle point falls in; water stays in the old half, it never moved.
       const mid = 1 + 2 * Math.floor((line.length - 1) / 4)
       if (always ? pick.newer : !pickPoint(pick, line[mid] / 10, line[mid + 1] / 10)) continue
@@ -301,17 +350,17 @@ function buildGround(data: CityData, pick: Pick) {
     }
   }
 
-  fill(data.parks, 0.02, PARK)
-  fill(data.lots, 0.03, STREET)
-  strips(data.streets, 0.05, STREET)
-  fill(data.courts, 0.055, COURT)
-  fill(data.plazas, 0.06, PATH)
-  strips(data.paths, 0.065, PATH)
-  if (!pick.newer) fill(data.water, 0.08, WATER)
-  strips(data.rivers, 0.08, WATER, true)
-  strips(data.hedges, 0.09, HEDGE)
+  fill('parks', data.parks, 0.02, PARK)
+  fill('lots', data.lots, 0.03, STREET)
+  strips('streets', data.streets, 0.05, STREET)
+  fill('courts', data.courts, 0.055, COURT)
+  fill('plazas', data.plazas, 0.06, PATH)
+  strips('paths', data.paths, 0.065, PATH)
+  if (!pick.newer) fill('water', data.water, 0.08, WATER)
+  strips('rivers', data.rivers, 0.08, WATER, true)
+  strips('hedges', data.hedges, 0.09, HEDGE)
   // Axa compoziției, peste toate celelalte. It came with the boulevard, so it is drawn with the newer half.
-  if (pick.newer || !pick.test) strip([UNIRII_AXIS.from[0], UNIRII_AXIS.from[1], UNIRII_AXIS.to[0], UNIRII_AXIS.to[1]], 4.5, 0.4, new Color(AXIS))
+  if (pick.extras && (pick.newer || !pick.test)) strip([UNIRII_AXIS.from[0], UNIRII_AXIS.from[1], UNIRII_AXIS.to[0], UNIRII_AXIS.to[1]], 4.5, 0.4, new Color(AXIS))
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
@@ -352,8 +401,8 @@ function buildTrees(data: CityData, material: MeshLambertMaterial, pick: Pick) {
   for (let i = 0; i < spots.length; i += 2) {
     const x = spots[i] / 10
     const z = spots[i + 1] / 10
-    const k = reach(x, z)
-    if (k > 0.12 && pickPoint(pick, x, z)) kept.push({ x, z, k })
+    const k = pick.reach(x, z)
+    if (k > 0.12 && pick.keep('trees', i, x, z) && pickPoint(pick, x, z)) kept.push({ x, z, k })
   }
   if (kept.length === 0) return null
 
@@ -407,7 +456,7 @@ function buildHalf(data: CityData, pick: Pick) {
   buildings.renderOrder = 1
   risen.add(buildings)
   // The cathedral was built in the 2010s, inside the cleared area: it belongs to the newer half.
-  if (data.cathedral && pick.newer === Boolean(pick.test)) {
+  if (pick.extras && data.cathedral && pick.newer === Boolean(pick.test)) {
     const cathedral = new Mesh(buildCathedral(data.cathedral), wall)
     cathedral.renderOrder = 1
     risen.add(cathedral)
@@ -451,13 +500,15 @@ export function buildCity(
   test: NewerTest | null = null,
   skip?: Set<number>,
   skipParts?: Set<number>,
+  piece: Piece = 'all',
 ): City {
   const group = new Group()
   group.position.y = PALACE.ground
 
   // `skip`: footprints drawn by a detailed model instead (the moved churches).
-  const old = buildHalf(data, { newer: false, test, skip, skipParts })
-  const newer = test ? buildHalf(data, { newer: true, test, skip, skipParts }) : null
+  const part = pieceOf(data, piece)
+  const old = buildHalf(data, { ...part, newer: false, test, skip, skipParts })
+  const newer = test ? buildHalf(data, { ...part, newer: true, test, skip, skipParts }) : null
   group.add(old.group)
   if (newer) group.add(newer.group)
 

@@ -4,7 +4,8 @@
  * churches or monasteries (ro.wikipedia, "Eugeniu Iordăchescu").
  *
  * Positions: model metres (+X north, +Z east), from OpenStreetMap, converted with the model's frame
- * (`scripts/fetch-city.mjs`). Ioan Nou and Olari stand in the eastern strip `public/data/oras-est.json`.
+ * (`scripts/fetch-city.mjs`). Olari stands in the eastern strip `public/data/oras-est.json`, which is shown only
+ * with "Moved churches" on (and Olari's model with it).
  *
  * Every statement comes from the linked source, or from the user's own notes where marked (`notes`). Where the
  * two differ, the panel keeps the published source:

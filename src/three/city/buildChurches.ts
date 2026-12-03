@@ -9,6 +9,7 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   Shape,
   ShapeGeometry,
@@ -18,7 +19,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Church } from '../../content/churches'
 import { PALACE } from '../palace/massing'
-import type { CityData } from './buildCity'
+import { COURT, type CityData, PATH, mainReach } from './buildCity'
 
 /**
  * Detailed models of the six moved churches, in place of their plain OpenStreetMap volumes. One parametric
@@ -623,8 +624,11 @@ function frame(ring: P[]) {
 
 export type ChurchModels = {
   group: Group
-  /** `amount`: 1 = standing (today), 0 = not there (before the moves). */
-  update: (amount: number) => void
+  /**
+   * `amount`: 1 = standing (today), 0 = not there (before the moves). `far`: how much the churches beyond the
+   * main model (Olari, in the eastern strip) stand; they rise with the strip.
+   */
+  update: (amount: number, far?: number) => void
   dispose: () => void
 }
 
@@ -658,13 +662,68 @@ export function churchParts(city: CityData, churches: Church[]): Set<number> {
   return taken
 }
 
+/**
+ * The ground of a churchyard, in the church's own frame (+X towards the altar): a paved yard a few metres wider
+ * than the church, with a path out of the west door. Model detail only, drawn by us, not from survey data.
+ */
+function yardGeometry(length: number, width: number) {
+  const hx = length / 2 + 5
+  const hz = width / 2 + 4.5
+  const r = 3.5
+  const yard = new Shape()
+  yard.moveTo(-hx + r, -hz)
+  yard.lineTo(hx - r, -hz)
+  yard.quadraticCurveTo(hx, -hz, hx, -hz + r)
+  yard.lineTo(hx, hz - r)
+  yard.quadraticCurveTo(hx, hz, hx - r, hz)
+  yard.lineTo(-hx + r, hz)
+  yard.quadraticCurveTo(-hx, hz, -hx, hz - r)
+  yard.lineTo(-hx, -hz + r)
+  yard.quadraticCurveTo(-hx, -hz, -hx + r, -hz)
+  const paint = (geometry: BufferGeometry, hex: string) => {
+    const color = new Color(hex)
+    const count = geometry.getAttribute('position').count
+    const values: number[] = []
+    for (let i = 0; i < count; i++) values.push(color.r, color.g, color.b)
+    geometry.setAttribute('color', new Float32BufferAttribute(values, 3))
+    geometry.deleteAttribute('uv')
+    geometry.deleteAttribute('normal')
+    return geometry
+  }
+  // ShapeGeometry lies in XY, facing +Z: turned face up, its +Y becomes −Z (the yard is symmetric).
+  const ground = paint(new ShapeGeometry(yard, 4), COURT)
+  ground.rotateX(-Math.PI / 2)
+  ground.translate(0, 0.07, 0)
+  const path = paint(new ShapeGeometry(new Shape([
+    new Vector2(-hx - 6, -1.6),
+    new Vector2(-length / 2, -1.6),
+    new Vector2(-length / 2, 1.6),
+    new Vector2(-hx - 6, 1.6),
+  ])), PATH)
+  path.rotateX(-Math.PI / 2)
+  path.translate(0, 0.075, 0)
+  const merged = mergeGeometries([ground.toNonIndexed(), path.toNonIndexed()])
+  ground.dispose()
+  path.dispose()
+  return merged
+}
+
 export function buildChurches(city: CityData, churches: Church[]): ChurchModels {
   const group = new Group()
   group.position.y = PALACE.ground
   const material = new MeshLambertMaterial({ vertexColors: true })
   const meshes: Mesh[] = []
+  const yardMaterial = new MeshBasicMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+  /** The churches outside the main model: in their own group, scaled with the eastern strip. */
+  const farGroup = new Group()
+  group.add(farGroup)
 
-  const place = (spec: Spec, fit: { angle: number; length: number; width: number; cx: number; cz: number } | null, at: P) => {
+  const place = (
+    spec: Spec,
+    fit: { angle: number; length: number; width: number; cx: number; cz: number } | null,
+    at: P,
+    yard = false,
+  ) => {
     const geometry = new Builder(spec).build()
     geometry.computeBoundingBox()
     const box3 = geometry.boundingBox
@@ -684,7 +743,17 @@ export function buildChurches(city: CityData, churches: Church[]): ChurchModels 
     mesh.position.set(fit ? fit.cx : at[0], 0, fit ? fit.cz : at[1])
     mesh.renderOrder = 1
     meshes.push(mesh)
-    group.add(mesh)
+    const home = mainReach(mesh.position.x, mesh.position.z) < 0.05 ? farGroup : group
+    home.add(mesh)
+    if (yard) {
+      const ground = new Mesh(yardGeometry(size.x * k, size.z * k), yardMaterial)
+      ground.applyMatrix4(m4)
+      ground.position.copy(mesh.position)
+      // Over the city's ground, under the buildings around it.
+      ground.renderOrder = -1
+      meshes.push(ground)
+      home.add(ground)
+    }
   }
 
   for (const church of churches) {
@@ -694,15 +763,17 @@ export function buildChurches(city: CityData, churches: Church[]): ChurchModels 
       const hit = city.buildings.find(([, outer]) => inside(point, ringOf(outer)))
       const fit = hit ? frame(ringOf(hit[1])) : null
       // The second mark of Mihai Vodă is its bell tower.
-      place(i === 0 ? spec : BELFRY, fit, point)
+      place(i === 0 ? spec : BELFRY, fit, point, i === 0)
     })
-    if (church.marks.length === 0) place(spec, null, [church.at[0], church.at[2]])
+    if (church.marks.length === 0) place(spec, null, [church.at[0], church.at[2]], true)
   }
 
   let shown = -1
   return {
     group,
-    update(amount) {
+    update(amount, far = 1) {
+      farGroup.visible = far > 0.004
+      farGroup.scale.y = Math.max(0.001, far)
       if (amount === shown) return
       shown = amount
       group.visible = amount > 0.004
@@ -711,6 +782,7 @@ export function buildChurches(city: CityData, churches: Church[]): ChurchModels 
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose()
       material.dispose()
+      yardMaterial.dispose()
     },
   }
 }

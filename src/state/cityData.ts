@@ -29,9 +29,15 @@ export function loadCityData(): Promise<CityData> {
   return request
 }
 
-/** Appends every list of `patch` to the same list in `main`. */
+/**
+ * Appends every list of `patch` to the same list in `main`, and records in `main.main` how long each list was
+ * before: the eastern strip is drawn as its own piece of the model, shown only with "Moved churches" on.
+ */
 function mergeCity(main: CityData, patch: CityData) {
   const target = main as unknown as Record<string, unknown>
+  main.main ??= Object.fromEntries(
+    Object.entries(target).flatMap(([key, value]) => (Array.isArray(value) ? [[key, value.length]] : [])),
+  )
   for (const [key, value] of Object.entries(patch)) {
     if (!Array.isArray(value)) continue
     const list = target[key]
