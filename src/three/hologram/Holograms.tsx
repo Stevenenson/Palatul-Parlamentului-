@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import {
   Color,
   DoubleSide,
@@ -7,19 +7,17 @@ import {
   MathUtils,
   type Mesh,
   MeshBasicMaterial,
-  PMREMGenerator,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
   VideoTexture,
+  LinearFilter,
 } from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ROOMS, type Recording, type RoomSpec } from '../../content/rooms'
 import { FIRST_ROOM_STOP } from '../../content/stops'
 import { pauseAllRecordings, recordingVideos } from '../../state/media'
 import { live, useTour, wrapIndex } from '../../state/tour'
-import { buildOrnateFrame } from './frame'
-import { containFit, createHologramMaterial } from './hologramMaterial'
+import { containFit, createHaloMaterial, createHologramMaterial, createMotes } from './hologramMaterial'
 
 type Slide = { texture: Texture; aspect: number; video: HTMLVideoElement | null }
 
@@ -37,6 +35,10 @@ function loadSlide(recording: Recording): Slide {
     recordingVideos.set(recording.id, video)
     const texture = new VideoTexture(video)
     texture.colorSpace = SRGBColorSpace
+    // Plain linear sampling, no mipmaps: the frame is shown near its own size, sharp and without shimmer.
+    texture.generateMipmaps = false
+    texture.minFilter = LinearFilter
+    texture.magFilter = LinearFilter
     const slide: Slide = { texture, aspect: 16 / 9, video }
     video.addEventListener('loadedmetadata', () => {
       if (video.videoHeight > 0) slide.aspect = video.videoWidth / video.videoHeight
@@ -57,7 +59,7 @@ function loadSlide(recording: Recording): Slide {
  * (`table`) sau în rama de pe perete (`wall`). Se aprinde când turul ajunge în sală;
  * filmările video pornesc doar cât sala e activă și se opresc la plecare.
  */
-function Hologram({ room, index, environment }: { room: RoomSpec; index: number; environment: Texture | null }) {
+function Hologram({ room, index }: { room: RoomSpec; index: number }) {
   const group = useRef<Group>(null)
   const panel = useRef<Mesh>(null)
   const wall = room.hologram.kind === 'wall'
@@ -84,9 +86,18 @@ function Hologram({ room, index, environment }: { room: RoomSpec; index: number;
   // elements made in a memo would be torn down by the first cleanup and left broken (or playing) afterwards.
   const [slides, setSlides] = useState<Slide[]>([])
   const state = useRef({ position: 0, power: 0, asleep: false })
-  // The carved gilded frame round the picture; it follows the picture's size as the videos slide.
-  const frame = useMemo(() => buildOrnateFrame(environment), [environment])
-  useEffect(() => () => frame.dispose(), [frame])
+  // Small hologram details, all outside the picture: a soft halo behind it, and (over a plinth) a glowing
+  // emitter and a few motes of light rising in the beam.
+  const halo = useMemo(() => createHaloMaterial(room.accent), [room.accent])
+  const halo3 = useRef<Mesh>(null)
+  const motes = useMemo(() => (wall ? null : createMotes(room.accent, room.hologram.width)), [room.accent, room.hologram.width, wall])
+  useEffect(
+    () => () => {
+      halo.dispose()
+      motes?.dispose()
+    },
+    [halo, motes],
+  )
 
   useEffect(() => {
     const made = room.recordings.map(loadSlide)
@@ -164,13 +175,17 @@ function Hologram({ room, index, environment }: { room: RoomSpec; index: number;
     containFit(b.aspect, shape, uniforms.fitB.value)
     uniforms.decodeA.value = a.video ? 1 : 0
     uniforms.decodeB.value = b.video ? 1 : 0
-    // The frame holds the picture itself (on a wall screen, an upright video is narrower than the screen).
+    // The halo follows the picture itself (on a wall screen, an upright video is narrower than the screen).
     const panelWidth = wall ? width : shape * height
     const fitW = (aspect: number) => (aspect > panelWidth / height ? panelWidth : height * aspect)
     const pictureW = MathUtils.lerp(fitW(a.aspect), fitW(b.aspect), shift)
     const pictureH = MathUtils.lerp(Math.min(height, fitW(a.aspect) / a.aspect), Math.min(height, fitW(b.aspect) / b.aspect), shift)
-    frame.setSize(pictureW, pictureH)
-    frame.group.scale.setScalar(0.94 + 0.06 * s.power)
+    const margin = Math.min(pictureW, pictureH) * 0.12
+    halo.uniforms.size.value.set(pictureW, pictureH)
+    halo.uniforms.margin.value = margin
+    halo.uniforms.power.value = s.power
+    halo3.current?.scale.set(pictureW + margin * 2, pictureH + margin * 2, 1)
+    motes?.update(dt, s.power, live.reducedMotion)
     uniforms.shift.value = shift
     uniforms.power.value = s.power
     beam.opacity = 0.13 * s.power
@@ -206,11 +221,21 @@ function Hologram({ room, index, environment }: { room: RoomSpec; index: number;
       <mesh ref={panel} position={position} rotation={[0, yaw, 0]} material={material} renderOrder={3}>
         <planeGeometry args={[width, height]} />
       </mesh>
-      <primitive
-        object={frame.group}
-        position={[position[0] + Math.sin(yaw) * 0.01, position[1], position[2] + Math.cos(yaw) * 0.01]}
+      <mesh
+        ref={halo3}
+        position={[position[0] - Math.sin(yaw) * 0.02, position[1], position[2] - Math.cos(yaw) * 0.02]}
         rotation={[0, yaw, 0]}
-      />
+        material={halo.material}
+        renderOrder={2}
+      >
+        <planeGeometry args={[1, 1]} />
+      </mesh>
+      {motes && <primitive object={motes.points} position={[fx + hx, fy + hy + 1.1, fz + hz]} />}
+      {!wall && (
+        <mesh position={[fx + hx, fy + hy + 1.11, fz + hz]} rotation={[-Math.PI / 2, 0, 0]} material={halo.emitter} renderOrder={2}>
+          <circleGeometry args={[room.hologram.width * 0.19, 40]} />
+        </mesh>
+      )}
       {!wall && (
         <mesh position={[fx + hx, fy + hy + 1.1 + 0.45, fz + hz]} material={beam} renderOrder={2}>
           <cylinderGeometry args={[width * 0.44, room.hologram.width * 0.17, 0.9, 40, 1, true]} />
@@ -221,18 +246,6 @@ function Hologram({ room, index, environment }: { room: RoomSpec; index: number;
 }
 
 export function Holograms() {
-  // A small studio reflection for the gilded frames: the scene has no environment, and metal needs one to shine.
-  const gl = useThree((state) => state.gl)
-  const [environment, setEnvironment] = useState<Texture | null>(null)
-  useEffect(() => {
-    const pmrem = new PMREMGenerator(gl)
-    const room = new RoomEnvironment()
-    const texture = pmrem.fromScene(room, 0.04).texture
-    room.dispose()
-    pmrem.dispose()
-    setEnvironment(texture)
-    return () => texture.dispose()
-  }, [gl])
 
   // While the real 360° view covers the model, or the page is hidden, the frame loop that pauses the videos
   // stops: pause them here, or the first hall's video keeps talking in the background.
@@ -255,7 +268,7 @@ export function Holograms() {
   return (
     <>
       {ROOMS.map((room, index) => (
-        <Hologram key={room.id} room={room} index={index} environment={environment} />
+        <Hologram key={room.id} room={room} index={index} />
       ))}
     </>
   )
