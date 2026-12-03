@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
   Color,
@@ -14,7 +14,7 @@ import {
 } from 'three'
 import { ROOMS, type Recording, type RoomSpec } from '../../content/rooms'
 import { FIRST_ROOM_STOP } from '../../content/stops'
-import { recordingVideos } from '../../state/media'
+import { pauseAllRecordings, recordingVideos } from '../../state/media'
 import { live, useTour, wrapIndex } from '../../state/tour'
 import { containFit, createHologramMaterial } from './hologramMaterial'
 
@@ -77,8 +77,26 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
       }),
     [room.accent],
   )
-  const slides = useMemo(() => room.recordings.map(loadSlide), [room.recordings])
+  // The video elements are made in an effect, not during render: in development React runs effects twice, and
+  // elements made in a memo would be torn down by the first cleanup and left broken (or playing) afterwards.
+  const [slides, setSlides] = useState<Slide[]>([])
   const state = useRef({ position: 0, power: 0, asleep: false })
+
+  useEffect(() => {
+    const made = room.recordings.map(loadSlide)
+    setSlides(made)
+    return () => {
+      for (const recording of room.recordings) recordingVideos.delete(recording.id)
+      for (const slide of made) {
+        if (slide.video) {
+          slide.video.pause()
+          slide.video.removeAttribute('src')
+          slide.video.load() // abia `load()` eliberează efectiv fișierul și decodorul
+        }
+        slide.texture.dispose()
+      }
+    }
+  }, [room.recordings])
 
   useEffect(() => {
     if (live.debug) {
@@ -89,18 +107,7 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
         tour.playing[room.id] = () => slides.map((slide) => Boolean(slide.video && !slide.video.paused))
       }
     }
-    return () => {
-      for (const recording of room.recordings) recordingVideos.delete(recording.id)
-      for (const slide of slides) {
-        if (slide.video) {
-          slide.video.pause()
-          slide.video.removeAttribute('src')
-          slide.video.load() // abia `load()` eliberează efectiv fișierul și decodorul
-        }
-        slide.texture.dispose()
-      }
-    }
-  }, [slides, room.id, room.recordings])
+  }, [slides, room.id])
 
   useEffect(
     () => () => {
@@ -135,6 +142,7 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
     if (Math.abs(s.position - target) < 0.0005) s.position = target
 
     const count = slides.length
+    if (count === 0) return
     const base = Math.floor(s.position)
     const a = slides[wrapIndex(base, count)]
     const b = slides[wrapIndex(base + 1, count)]
@@ -193,6 +201,24 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
 }
 
 export function Holograms() {
+  // While the real 360° view covers the model, or the page is hidden, the frame loop that pauses the videos
+  // stops: pause them here, or the first hall's video keeps talking in the background.
+  useEffect(() => {
+    const unsubscribe = useTour.subscribe((s, before) => {
+      if (s.real !== null && before.real === null) pauseAllRecordings()
+    })
+    const onHidden = () => {
+      if (document.hidden) pauseAllRecordings()
+    }
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('pagehide', pauseAllRecordings)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('pagehide', pauseAllRecordings)
+    }
+  }, [])
+
   return (
     <>
       {ROOMS.map((room, index) => (
