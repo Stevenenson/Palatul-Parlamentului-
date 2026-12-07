@@ -5,7 +5,8 @@
 }
 
 html {
-  background: var(--paper);
+  /* `--archive` (0..1, set by the camera) drains the paper to grey as the tour reaches the archive. */
+  background: color-mix(in oklab, var(--paper), var(--archive-paper) calc(var(--archive, 0) * 100%));
   color: var(--ink);
   font-family: var(--font-text);
   font-size: 100%;
@@ -2379,4 +2380,30 @@ h2 {
   .topbar {
     background: rgb(242 240 235 / 0.95);
   }
+}
+
+/*
+ * The archive: the rooms that are not halls (the demolitions). The page has turned grey; panels and cards become
+ * sheets of filed paper: square-cornered, opaque, the board's red as the only accent, labels typed.
+ */
+.room--archive .panel,
+.room--archive .recording {
+  --accent: var(--archive-red);
+  border: 1px solid var(--archive-line);
+  border-radius: var(--radius-small);
+  background: var(--archive-sheet);
+  box-shadow: 0 18px 36px -24px rgb(23 25 29 / 0.45);
+  backdrop-filter: none;
+}
+
+.room--archive .panel__index {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+.room--archive .dot[aria-current]::before {
+  background: var(--archive-red);
+  border-color: var(--archive-red);
 }

@@ -40,10 +40,18 @@ export const MATERIALS = {
   /** Ferestre, luminatoare și becuri: lumină proprie, fără umbrire. */
   glow: new MeshBasicMaterial({ color: '#fffaf0' }),
   sky: new MeshBasicMaterial({ color: '#eef4f7' }),
-  /** The demolitions room: brick where the plaster has fallen, broken stone and plaster, dark cracks. */
-  brick: new MeshStandardMaterial({ color: '#94604a', roughness: 1 }),
-  rubble: new MeshStandardMaterial({ color: '#b5ab9b', roughness: 1 }),
-  crack: new MeshStandardMaterial({ color: '#4a443d', roughness: 1 }),
+  /**
+   * The archive's rooms (the demolitions): the colour of the halls drained to the grey of 1980s photographs.
+   * Walls, floor, mouldings, wood, brick, rubble and cracks, all near-neutral, so the board's red string is the
+   * only colour left.
+   */
+  ashShell: new MeshStandardMaterial({ color: '#d2d2cf', roughness: 0.95 }),
+  ashFloor: new MeshStandardMaterial({ color: '#bdbcb8', roughness: 0.85 }),
+  ashTrim: new MeshStandardMaterial({ color: '#dedddb', roughness: 0.9 }),
+  ashWood: new MeshStandardMaterial({ color: '#6d6a66', roughness: 0.8 }),
+  brick: new MeshStandardMaterial({ color: '#857b74', roughness: 1 }),
+  rubble: new MeshStandardMaterial({ color: '#a9a7a2', roughness: 1 }),
+  crack: new MeshStandardMaterial({ color: '#45433f', roughness: 1 }),
   /** Soclurile și ramele pe care stau hologramele. */
   mount: new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.55, metalness: 0.2 }),
 }

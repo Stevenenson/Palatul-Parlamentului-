@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { ROOMS, type RoomSpec } from '../content/rooms'
+import { ARCHIVE } from '../content/stops'
 import { toRoman } from '../content/roman'
 import { useTour } from '../state/tour'
 import { stopLink } from './links'
@@ -17,7 +18,7 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
   return (
     <section
       id={room.id}
-      className="stop room"
+      className={room.virtual ? 'stop room room--archive' : 'stop room'}
       aria-labelledby={titleId}
       style={{ '--accent': room.accent } as CSSProperties}
     >
@@ -43,7 +44,9 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
         <article className="panel">
           <p className="panel__index">
             {room.virtual ? (
-              'Virtual room'
+              <>
+                The archive · file {ARCHIVE.indexOf(room) + 1} of {ARCHIVE.length}
+              </>
             ) : (
               <>
                 <span aria-hidden="true">
@@ -88,9 +91,12 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
               </a>
             )}
           </details>
-          <a className="link" {...stopLink('harta')}>
-            See the {place} on the map
-          </a>
+          {/* The archive's rooms are not halls of the palace: the hall map leaves them out. */}
+          {!room.virtual && (
+            <a className="link" {...stopLink('harta')}>
+              See the {place} on the map
+            </a>
+          )}
         </article>
         <RecordingCard room={room} index={index} />
       </div>

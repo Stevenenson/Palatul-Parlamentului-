@@ -384,7 +384,7 @@ function seeded(seed: number) {
 
 /** A heap of broken brick, stone and plaster: tilted blocks, bigger and lower at the edge, piled in the middle. */
 function addRubble(parts: Parts, random: () => number, x: number, z: number, radius: number, height: number, count: number) {
-  const kinds = ['brick', 'rubble', 'rubble', 'inlay'] as const
+  const kinds = ['brick', 'rubble', 'rubble', 'ashTrim'] as const
   for (let i = 0; i < count; i++) {
     const r = radius * Math.sqrt(random())
     const a = random() * Math.PI * 2
@@ -408,23 +408,23 @@ function addRubble(parts: Parts, random: () => number, x: number, z: number, rad
 function archive(parts: Parts, room: RoomSpec) {
   const [L, H, D] = room.size
   const random = seeded(1984)
-  parts.add('floor', floorPlane(L, D))
-  parts.add('shell', ...walls(L, H, D))
-  parts.add('shell', ceilingPlane(L, D, 0, H, 0))
+  parts.add('ashFloor', floorPlane(L, D))
+  parts.add('ashShell', ...walls(L, H, D))
+  parts.add('ashShell', ceilingPlane(L, D, 0, H, 0))
 
   const sides: Side[] = ['-x', '+x', '-z', '+z']
   for (const side of sides) {
     const run = side.endsWith('z') ? L : D
-    parts.add('trim', wallBox(side, L, D, 0, 0, run, 0.45, 0.12))
+    parts.add('ashTrim', wallBox(side, L, D, 0, 0, run, 0.45, 0.12))
     if (side === '-z') {
-      parts.add('trim', wallBox(side, L, D, 0, H - 0.7, run, 0.7, 0.35))
+      parts.add('ashTrim', wallBox(side, L, D, 0, H - 0.7, run, 0.7, 0.35))
       continue
     }
     // The cornice survives in pieces; between them the wall shows where it broke off.
     let u = -run / 2
     while (u < run / 2) {
       const piece = Math.min(run / 2 - u, 1.5 + random() * 4)
-      if (random() > 0.35) parts.add('trim', wallBox(side, L, D, u + piece / 2, H - 0.7, piece, 0.7, 0.35))
+      if (random() > 0.35) parts.add('ashTrim', wallBox(side, L, D, u + piece / 2, H - 0.7, piece, 0.7, 0.35))
       else parts.add('brick', onWall(side, L, D, u + piece / 2, H - 0.9, piece * 0.9, 0.9, { inset: 0.02 }))
       u += piece
     }
@@ -458,7 +458,7 @@ function archive(parts: Parts, room: RoomSpec) {
   beam.rotateZ(0.34)
   beam.rotateY(0.5)
   beam.translate(5.4, 1.6, 7.4)
-  parts.add('woodDark', beam)
+  parts.add('ashWood', beam)
 
   // Cracks in the floor.
   for (const [x, z, w, a] of [
@@ -475,7 +475,7 @@ function archive(parts: Parts, room: RoomSpec) {
 
   // Two benches facing the board.
   for (const z of [-2.5, 2.5]) {
-    parts.add('woodDark', box(4.2, 0.1, 0.9, 0, 0.42, z))
+    parts.add('ashWood', box(4.2, 0.1, 0.9, 0, 0.42, z))
     parts.add('mount', box(0.16, 0.42, 0.7, -1.7, 0, z), box(0.16, 0.42, 0.7, 1.7, 0, z))
   }
 }

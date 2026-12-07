@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { MathUtils, type PerspectiveCamera, Spherical, Vector3 } from 'three'
+import { Color, type Fog, MathUtils, type PerspectiveCamera, Spherical, Vector3 } from 'three'
 import { activeRoom, swipeCancel, swipeEnd, swipeMove, swipeStart } from '../state/swipe'
 import { CHURCHES } from '../content/churches'
 import { DEMOLITION_PHOTOS } from '../content/demolitions'
@@ -12,6 +12,7 @@ import {
   type CityFrame,
   NARROW_WIDTH,
   STOPS,
+  archiveAt,
   blendPose,
   cityAt,
   eraAt,
@@ -26,6 +27,11 @@ import {
   type Pose,
 } from './poses'
 import { PALACE } from './palace/massing'
+import { PAPER } from './Lights'
+
+/** The archive's grey: the warm paper of the tour drains to it as the camera reaches the demolitions. */
+const ARCHIVE_GREY = new Color('#d6d7d6')
+const PAPER_COLOR = new Color(PAPER)
 
 const FLIGHT_SECONDS = 2.2
 const DRAG_YAW = 0.0052
@@ -159,6 +165,8 @@ export function CameraRig() {
     boardPose: makePose(),
     boardGoal: makePose(),
     boardIndex: -1,
+    /** The last `--archive` written to the page, so the style is touched only when it changes. */
+    archiveCss: -1,
   })
 
   useEffect(() => {
@@ -378,6 +386,17 @@ export function CameraRig() {
       live.map = mapAt(live.t)
       live.city = cityAt(live.t)
       live.era = eraAt(live.t)
+    }
+
+    // The archive: the background and the fog turn grey, and the page follows through `--archive`.
+    live.archive = archiveAt(live.t)
+    const archive = Math.round(live.archive * 100) / 100
+    if (archive !== r.archiveCss) {
+      r.archiveCss = archive
+      document.documentElement.style.setProperty('--archive', String(archive))
+      if (state.scene.background instanceof Color) state.scene.background.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)
+      const fog = state.scene.fog as Fog | null
+      fog?.color.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)
     }
 
     // 1a. The overview of the moved churches, while the mode is on (and fading out as one is opened).

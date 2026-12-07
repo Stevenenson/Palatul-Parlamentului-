@@ -34,7 +34,9 @@ const currentStop = (page) =>
 try {
   const { context, page, errors, google } = await openTour(browser, site.url, { width: 1280, height: 800 })
   const anchors = await page.evaluate(() => window.__tour.anchors())
-  const last = anchors.length - 1
+  // The hall map; after it comes the archive (the demolitions), the tour's last stop.
+  const MAP = anchors.length - 2
+  const DEMOLITIONS = anchors.length - 1
   // The stops, in order: the time journey (Uranus before 1984), today's city (where the page opens),
   // the palace, then the halls (Galeria de Onoare, Sala Unirii, …) and the map.
   const PAST = 0
@@ -127,7 +129,7 @@ try {
     await page.click('.topbar__nav a[href="#harta"]')
     await page.waitForFunction(() => window.__tour.live.flightTo === null, null, { timeout: 15000 })
     await waitForCamera(page)
-    expect((await currentStop(page)) === last, 'nu a ajuns la hartă')
+    expect((await currentStop(page)) === MAP, 'nu a ajuns la hartă')
     expect((await page.evaluate(() => location.hash)) === '#harta', 'ancora din adresă lipsește')
   })
 
@@ -138,17 +140,15 @@ try {
     expect((await currentStop(page)) === UNIRII, 'nu a ajuns în Sala Unirii')
   })
 
-  // The demolitions room: a virtual room after the halls, with its own pin on the map and photos instead of videos.
-  const DEMOLITIONS = last - 1
-
-  await check('the map pins the demolitions room, and its legend item leads there', async () => {
-    await page.evaluate((y) => window.scrollTo(0, y), anchors[last])
+  // The archive: the demolitions room comes after the hall map, is left off it, and turns the scene grey.
+  await check('the archive comes after the map, off the map, and turns the scene grey', async () => {
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[MAP])
     await waitForCamera(page)
     const legend = await page.locator('.legend__item').count()
-    expect(legend === 5, `the legend has ${legend} items`)
-    const pin = await page.evaluate(() => document.querySelector('.pin[href="#demolarile"]')?.style.visibility)
-    expect(pin === 'visible', `the room's pin is ${pin}`)
-    await page.click('.legend__item[href="#demolarile"]')
+    expect(legend === 4, `the legend has ${legend} items`)
+    expect((await page.locator('.pin[href="#demolarile"]').count()) === 0, 'the archive has a pin on the hall map')
+    expect((await page.evaluate(() => window.__tour.live.archive)) === 0, 'the map is already grey')
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[DEMOLITIONS])
     // The room is the map's neighbour: the page scrolls there instead of flying, so wait for the scroll.
     await page.waitForFunction(
       (y) => window.__tour.live.flightTo === null && Math.abs(window.scrollY - y) < 2,
@@ -157,11 +157,12 @@ try {
     )
     await waitForCamera(page)
     expect((await currentStop(page)) === DEMOLITIONS, `settled on stop ${await currentStop(page)}`)
+    expect((await page.evaluate(() => window.__tour.live.archive)) > 0.99, 'the archive is not grey')
   })
 
   await check('the demolitions room shows photos, one at a time and full size', async () => {
     const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
-    expect((await text('#demolarile .panel__index')) === 'Virtual room', 'the panel does not say it is virtual')
+    expect((await text('#demolarile .panel__index')) === 'The archive · file 1 of 1', 'the panel does not say it is in the archive')
     expect((await text('#demolarile .recording__count')) === 'The board', 'the room does not open on the whole board')
     expect((await page.locator('#demolarile .icon-btn[aria-label="Open the photo full size"]').count()) === 0, 'the board has a full size')
     await page.click('#demolarile .round[aria-label="Next photo"]')
@@ -373,7 +374,7 @@ try {
     await page.keyboard.press('Tab')
     const focused = await page.evaluate(() => document.activeElement?.closest('main > section')?.id)
     expect(focused === 'harta', `focusul a ajuns în ${focused}`)
-    expect((await currentStop(page)) === last, 'pagina a plecat de pe hartă')
+    expect((await currentStop(page)) === MAP, 'pagina a plecat de pe hartă')
   })
 
   await check('butonul Înapoi revine la oprirea de dinainte', async () => {
@@ -503,9 +504,9 @@ try {
 
   await check('fiecare pin de pe hartă duce în sala lui', async () => {
     const ids = await page.evaluate(() => [...document.querySelectorAll('.pin')].map((pin) => pin.getAttribute('href')))
-    expect(ids.length === 5, `sunt ${ids.length} pinuri`)
+    expect(ids.length === 4, `sunt ${ids.length} pinuri`)
     for (let i = 0; i < ids.length; i++) {
-      await page.evaluate((y) => window.scrollTo(0, y), anchors[last])
+      await page.evaluate((y) => window.scrollTo(0, y), anchors[MAP])
       await waitForCamera(page)
       const label = page.locator(`.pin[href="${ids[i]}"] .pin__label`)
       await label.waitFor({ state: 'visible', timeout: 5000 })
@@ -707,7 +708,7 @@ try {
     expect((await bare.locator('#sala-unirii video.recording__media').count()) === 1, 'filmarea video nu are player')
     await bare.click('.topbar__nav a[href="#harta"]')
     const tops = await bare.evaluate(() => window.__tour.anchors())
-    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[tops.length - 1], { timeout: 8000 })
+    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[tops.length - 2], { timeout: 8000 })
     await bare.click('.legend__item[href="#sala-unirii"]')
     await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[4], { timeout: 8000 })
     expect(bareErrors.length === 0, bareErrors.join(' | '))
@@ -718,7 +719,7 @@ try {
   await check('cu mișcare redusă, saltul la hartă e instantaneu', async () => {
     await reduced.page.click('.topbar__nav a[href="#harta"]')
     await reduced.page.waitForFunction(
-      () => window.__tour.live.flightTo === null && Math.abs(window.__tour.live.t - (window.__tour.anchors().length - 1)) < 0.01,
+      () => window.__tour.live.flightTo === null && Math.abs(window.__tour.live.t - (window.__tour.anchors().length - 2)) < 0.01,
       null,
       { timeout: 1500 },
     )

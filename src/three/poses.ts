@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import type { RoomSpec } from '../content/rooms'
-import { LAST_STOP, PALACE_STOP, STOP_LIST, type StopInfo, TODAY_STOP } from '../content/stops'
+import { ARCHIVE_STOP, LAST_STOP, MAP_STOP, PALACE_STOP, STOP_LIST, type StopInfo, TODAY_STOP } from '../content/stops'
 
 export type Pose = { position: Vector3; target: Vector3; fov: number }
 export type Stop = StopInfo & { pose: Pose }
@@ -86,7 +86,13 @@ export function cityAt(t: number): number {
 
 /** 0..1: cât de mult suntem în modul hartă. */
 export function mapAt(t: number): number {
-  return MathUtils.smoothstep(t, LAST_STOP - 0.75, LAST_STOP - 0.1)
+  // Up to the map, and back down on the way on to the archive.
+  return MathUtils.smoothstep(t, MAP_STOP - 0.75, MAP_STOP - 0.1) * (1 - MathUtils.smoothstep(t, MAP_STOP + 0.1, MAP_STOP + 0.75))
+}
+
+/** 0..1: how far into the archive (the demolitions and its rooms): the scene and the page turn grey. */
+export function archiveAt(t: number): number {
+  return MathUtils.smoothstep(t, ARCHIVE_STOP - 0.7, ARCHIVE_STOP - 0.1)
 }
 
 /** Sub proporția asta de ecran păstrăm câmpul vizual orizontal, nu pe cel vertical. */
