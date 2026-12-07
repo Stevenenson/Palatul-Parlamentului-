@@ -4,8 +4,8 @@ import type { PastData } from '../city/era'
 /**
  * The investigation board on the end wall of "The demolitions". A thick red string runs from print to print, in
  * the order of `DEMOLITION_PHOTOS`, and the camera follows it: the whole board first, then each photo close up.
- * Each print has its fact note beside it, so the note is in the same close-up frame. A smaller sheet with the 1911
- * street plan shows the palace and the Mihai Vodă monastery.
+ * The fact notes fill the gaps between the prints, tied to nothing but each other and the map. A smaller sheet
+ * with the 1911 street plan shows the palace and the Mihai Vodă monastery.
  *
  * The board itself (background, map, notes, strings) is one canvas; the prints are separate meshes with their own
  * sharper textures (`drawPrint`), so a photo stays as sharp as its file allows when the camera comes close.
@@ -52,10 +52,7 @@ type Note = {
   body: string
 }
 
-/**
- * The notes: wording from the History chapter "The demolitions" and the room's facts, nothing else. Each photo's
- * note sits beside its print: 1 the area, 2 the people, 3 the churches, 4 the other buildings.
- */
+/** The notes: wording from the History chapter "The demolitions" and the room's facts, nothing else. */
 const NOTES: Note[] = [
   { id: 'area', x: 512, y: 50, w: 200, tilt: -2.5, paper: 'yellow', head: 'over 7 km²', body: 'of the old city demolished' },
   { id: 'people', x: 990, y: 440, w: 210, tilt: 2.2, paper: 'yellow', head: 'over 40,000', body: 'people moved' },
@@ -101,17 +98,15 @@ const NOTES: Note[] = [
   },
 ]
 
-/** Thin red strings: from a note or print (`photo-n`, counted from 1) to a map pin or to another note or print. */
+/**
+ * Thin red strings between notes and map pins. None ties a note to a photo: until each photo has its source, a
+ * string would claim what the photo shows.
+ */
 const STRINGS: [string, string][] = [
   ['mihai-voda', 'pin:monastery'],
   ['mihai-voda', 'pin:church'],
   ['white-church', 'churches'],
   ['churches', 'mihai-voda'],
-  ['photo-4', 'pin:palace'],
-  ['area', 'photo-1'],
-  ['people', 'photo-2'],
-  ['churches', 'photo-3'],
-  ['others', 'photo-4'],
 ]
 
 const FONT_MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace"

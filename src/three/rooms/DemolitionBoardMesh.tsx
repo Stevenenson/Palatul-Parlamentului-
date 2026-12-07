@@ -5,6 +5,7 @@ import { DEMOLITION_PHOTOS } from '../../content/demolitions'
 import type { RoomSpec } from '../../content/rooms'
 import { loadPastData } from '../../state/cityData'
 import { live, useTour, wrapIndex } from '../../state/tour'
+import { NARROW_WIDTH } from '../poses'
 import { BOARD, createDemolitionBoard, printInScene } from './demolitionBoard'
 
 const MEDIA = `${import.meta.env.BASE_URL}media/demolitions/`
@@ -26,7 +27,7 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
     let cancelled = false
     let made: Built | null = null
     // Phones get smaller textures; the prints stay sharp enough to fill the screen.
-    const phone = window.matchMedia('(max-width: 700px)').matches
+    const phone = window.matchMedia(`(max-width: ${NARROW_WIDTH}px)`).matches
     loadPastData()
       .then((past) =>
         createDemolitionBoard(

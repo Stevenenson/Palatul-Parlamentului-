@@ -5,7 +5,7 @@ import { activeRoom, swipeCancel, swipeEnd, swipeMove, swipeStart } from '../sta
 import { CHURCHES } from '../content/churches'
 import { DEMOLITION_PHOTOS } from '../content/demolitions'
 import { ROOMS } from '../content/rooms'
-import { printInScene } from './rooms/demolitionBoard'
+import { BOARD, printInScene } from './rooms/demolitionBoard'
 import { live, useTour } from '../state/tour'
 import { ZOOM_STEP, setZoom, zoom, zoomBy } from '../state/zoom'
 import {
@@ -40,18 +40,32 @@ const FAR = 4200
 /** How long the camera takes to come from the whole board to a print, and back, in seconds. */
 const BOARD_SECONDS = 1.1
 /** How much of the free screen a print fills: of the height and width on wide screens, above the card on phones. */
-const BOARD_FILL = { wide: { h: 0.6, w: 0.56, lift: 0.07 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
+const BOARD_FILL = { wide: { h: 0.56, w: 0.52, lift: 0.09 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
 
 /** The demolitions room's board, and where its prints are in the scene (for the camera to follow the string). */
 const BOARD_ROOM = ROOMS.findIndex((room) => room.hologram.kind === 'board')
 const BOARD_PRINTS = BOARD_ROOM < 0 ? [] : DEMOLITION_PHOTOS.map((photo) => printInScene(photo, ROOMS[BOARD_ROOM]))
+/** The whole board as one more "print", for the overview slide: framed the same way, so it all fits. */
+const WHOLE_BOARD = (() => {
+  if (BOARD_ROOM < 0) return null
+  const room = ROOMS[BOARD_ROOM]
+  const w = room.hologram.width + 0.4
+  const h = (room.hologram.width * BOARD.height) / BOARD.width + 0.4
+  return {
+    x: room.floor[0] + room.hologram.at[0],
+    y: room.floor[1] + room.hologram.at[1] + h / 2 - 0.2,
+    z: room.floor[2] + room.hologram.at[2] + 0.1,
+    w,
+    h,
+  }
+})()
 
 /**
  * The camera on print `n` of the board: straight in front of it, as far as it takes for the print to fill the free
  * part of the screen (the framing puts the target beside the panel on wide screens, above the card on phones).
  */
 function boardPose(n: number, fov: number, aspect: number, narrow: boolean, out: Pose) {
-  const print = BOARD_PRINTS[n]
+  const print = n < 0 && WHOLE_BOARD ? WHOLE_BOARD : BOARD_PRINTS[n]
   const fill = narrow ? BOARD_FILL.narrow : BOARD_FILL.wide
   const tan = Math.tan(MathUtils.degToRad(fovForAspect(fov, aspect)) / 2)
   const distance = Math.max(print.h / fill.h, print.w / (fill.w * aspect)) / (2 * tan)
@@ -411,14 +425,15 @@ export function CameraRig() {
     // 1c. The demolitions board: the first slide shows the whole board, then the camera follows the red string
     // from print to print, gliding along the wall.
     const boardStop = STOPS.findIndex((s) => s.room === ROOMS[BOARD_ROOM])
+    // -1: away from the board; -2: the whole board (overview slide); 0..: a print.
     let printWanted = -1
     if (boardStop >= 0 && !r.flight && Math.abs(live.t - boardStop) < 0.3) {
       const room = ROOMS[BOARD_ROOM]
       const count = room.recordings.length
       const slide = ((Math.round(useTour.getState().recording[BOARD_ROOM]) % count) + count) % count
-      if (!room.recordings[slide].overview) printWanted = slide - 1
+      printWanted = room.recordings[slide].overview ? -2 : slide - 1
     }
-    if (printWanted >= 0 && printWanted < BOARD_PRINTS.length) {
+    if (printWanted !== -1 && printWanted < BOARD_PRINTS.length) {
       boardPose(printWanted, r.pose.fov, size.width / size.height, narrowFrame, r.boardGoal)
       if (r.boardK === 0 || r.boardIndex === -1 || instant) {
         r.boardPose.position.copy(r.boardGoal.position)
@@ -431,13 +446,14 @@ export function CameraRig() {
       r.boardPose.fov = r.boardGoal.fov
       r.boardIndex = printWanted
     }
-    const boardTo = printWanted >= 0 ? 1 : 0
+    const boardTo = printWanted !== -1 ? 1 : 0
     if (instant) r.boardK = boardTo
     else if (boardTo > r.boardK) r.boardK = Math.min(1, r.boardK + dt / BOARD_SECONDS)
     else if (boardTo < r.boardK) r.boardK = Math.max(0, r.boardK - dt / BOARD_SECONDS)
     if (r.boardK === 0) r.boardIndex = -1
     const boardFocus = MathUtils.smootherstep(r.boardK, 0, 1)
-    live.boardFocus = boardFocus
+    // For the tests: 1 only once the camera is close on a print, not on the whole board.
+    live.boardFocus = printWanted >= 0 ? boardFocus : 0
     if (boardFocus > 0) {
       r.pose.position.lerp(r.boardPose.position, boardFocus)
       r.pose.target.lerp(r.boardPose.target, boardFocus)

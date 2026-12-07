@@ -54,7 +54,7 @@ export const DEMOLITION_PHOTOS: DemolitionPhoto[] = [
   },
   {
     file: 'demolare-2.jpg',
-    title: 'A street cleared for the lorries',
+    title: 'Lorries and rubble on a dirt road',
     credit: 'Photo: Andrei Pandele',
     board: { x: 520, y: 330, width: 440, tilt: 1.2 },
   },
@@ -66,7 +66,7 @@ export const DEMOLITION_PHOTOS: DemolitionPhoto[] = [
   },
   {
     file: 'demolare-4.jpg',
-    title: 'Cranes over the palace site',
+    title: 'Cranes over a building site on a hill',
     credit: PENDING,
     board: { x: 1500, y: 330, width: 440, tilt: 1.3 },
   },

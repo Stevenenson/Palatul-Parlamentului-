@@ -137,7 +137,12 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
           type="button"
           className="icon-btn round"
           aria-label={`Previous ${noun}`}
-          onClick={() => stepRecording(index, -1)}
+          onClick={() =>
+            // Without the 3D scene the overview is skipped: step over it.
+            failed && room.recordings[wrapIndex(at - 1, count)].overview
+              ? showRecording(index, wrapIndex(at - 2, count))
+              : stepRecording(index, -1)
+          }
         >
           <Icon d={ICONS.previous} />
         </button>
@@ -158,7 +163,9 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
           type="button"
           className="icon-btn round"
           aria-label={`Next ${noun}`}
-          onClick={() => stepRecording(index, 1)}
+          onClick={() =>
+            failed && room.recordings[at].overview ? showRecording(index, wrapIndex(at + 2, count)) : stepRecording(index, 1)
+          }
         >
           <Icon d={ICONS.next} />
         </button>

@@ -399,20 +399,11 @@ function addRubble(parts: Parts, random: () => number, x: number, z: number, rad
   }
 }
 
-/** Where the plaster has come off a wall: a ragged patch of brick, a few rectangles overlapping. */
-function addBrickPatch(parts: Parts, random: () => number, side: Side, L: number, D: number, u: number, y: number, size: number) {
-  for (let i = 0; i < 4; i++) {
-    const w = size * (0.45 + random() * 0.6)
-    const h = size * (0.3 + random() * 0.45)
-    parts.add('brick', onWall(side, L, D, u + (random() - 0.5) * size * 0.7, y + (random() - 0.5) * size * 0.5, w, h, { inset: 0.02 + i * 0.002 }))
-  }
-}
-
 /**
  * The demolitions room: not a real hall, but an exhibition set up in a building being torn down. The end wall is
- * whole and carries the investigation board (`demolitionBoard.ts`); the other walls have lost their plaster in
- * places, the cornice is broken, rubble lies in heaps along the walls and a beam has come down. Two benches face
- * the board. Everything is seeded, so the room is the same on every visit.
+ * whole and carries the investigation board (`demolitionBoard.ts`); on the other walls the cornice is broken.
+ * Rubble lies in heaps along the walls, a beam has come down and a hole is knocked through the back wall. Two
+ * benches face the board. Everything is seeded, so the room is the same on every visit.
  */
 function archive(parts: Parts, room: RoomSpec) {
   const [L, H, D] = room.size
@@ -439,20 +430,6 @@ function archive(parts: Parts, room: RoomSpec) {
     }
   }
 
-  // Bare brick on the side and back walls, never on the board's wall.
-  for (const [side, u, y, size] of [
-    ['-x', -6, 3.5, 3.4],
-    ['-x', 5, 6.2, 2.6],
-    ['-x', 9, 1.4, 2.2],
-    ['+x', -3, 5, 3.8],
-    ['+x', 7.5, 2.2, 2.4],
-    ['+z', -6.5, 4.4, 3],
-    ['+z', 5, 6.8, 2.4],
-    ['-x', -10, 4.6, 2.6],
-    ['+x', -9.5, 6.4, 2.2],
-  ] as [Side, number, number, number][]) {
-    addBrickPatch(parts, random, side, L, D, u, y, size)
-  }
   // A hole knocked through the back wall: dark, with its brick edge.
   parts.add('brick', onWall('+z', L, D, 1.5, 1.1, 3.4, 3.6, { inset: 0.01 }))
   parts.add('crack', onWall('+z', L, D, 1.5, 1.35, 2.8, 3.1, { inset: 0.025 }))
