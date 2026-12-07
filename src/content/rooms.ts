@@ -11,6 +11,7 @@
  * „Sala Drepturilor Omului” și „Sala A.I. Cuza”).
  */
 
+import { demolitionRecordings } from './demolitions'
 import { artsView, type StreetView } from './streetView'
 
 export type Vec3 = [number, number, number]
@@ -31,6 +32,8 @@ export type Recording = {
   media: Media
   /** `true` cât timp e conținut de test, fără o persoană reală în spate. */
   demo: boolean
+  /** Where a photo comes from; the card links to it. */
+  source?: { label: string; url: string }
 }
 
 export type Photo = { src: string; alt: string }
@@ -48,7 +51,16 @@ export type RoomSpec = {
   floor: Vec3
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
-  style: 'gallery' | 'hall' | 'round' | 'plenary'
+  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'archive'
+  /**
+   * `true` for a room that is not a real hall of the palace (the demolitions room): it is left out of the halls'
+   * numbering, and its panel says so.
+   */
+  virtual?: boolean
+  /** What the card calls its slides; videos unless set. The test slides of a hall are images, yet stand for videos. */
+  slides?: 'videos' | 'photos'
+  /** The id of a chapter on the History page that tells this room's story in full; the panel links to it. */
+  chapter?: string
   /**
    * Poziția camerei și punctul privit, relative la centrul pardoselii. `phone`: a closer frame for narrow
    * screens, where the panel of text covers the lower half and the video should still fill the upper one.
@@ -221,6 +233,34 @@ export const ROOMS: RoomSpec[] = [
       'The second video goes here: the history of the hall and its orchestra balcony.',
       'The third video goes here: what happens in the hall during events.',
     ]),
+    photos: [],
+  },
+  {
+    // Not a real hall: a virtual exhibition room, placed in the front-east pavilion of the palace, where its pin on
+    // the map stays clear of the halls' pins (also on phones). Its walls enclose no corner of the palace's volumes
+    // (`massing.ts`), whose outlines would otherwise cross the room.
+    // Its text and facts come from the History chapter "The demolitions" (`history.ts`, `capitol-demolarile`),
+    // which uses the same Wikipedia article as the halls. The photos are listed in `demolitions.ts`.
+    id: 'demolarile',
+    name: 'The demolitions',
+    note: 'A virtual room, not a hall of the palace',
+    text: 'This room is an exhibition of old photographs, not a real hall. For the palace and the new civic centre, over 7 km² of the old city were demolished and over 40,000 people were moved. Between 1977 and 1989, 20 churches were demolished and another 8 were moved.',
+    facts: [
+      { value: 'over 7 km²', label: 'of the old city demolished' },
+      { value: 'over 40,000', label: 'people moved' },
+      { value: '20', label: 'churches demolished, 1977–1989' },
+      { value: '8', label: 'churches moved' },
+    ],
+    accent: '#8a7560',
+    floor: [116, 12, 100],
+    size: [22, 10, 25],
+    style: 'archive',
+    slides: 'photos',
+    virtual: true,
+    chapter: 'capitol-demolarile',
+    camera: { eye: [0, 4.4, 10.6], look: [0, 4.9, -12.5], fov: 46, phone: { eye: [0, 4.6, 7.4], look: [0, 6.4, -12.5] } },
+    hologram: { kind: 'wall', at: [0, 1.8, -12.42], yaw: 0, width: 11 },
+    recordings: demolitionRecordings(),
     photos: [],
   },
 ]

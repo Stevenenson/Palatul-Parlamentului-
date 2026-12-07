@@ -1700,6 +1700,13 @@ h2 {
   color: var(--muted);
 }
 
+/* The source of an old photo, under its credit. */
+.recording__source {
+  min-height: 36px;
+  font-size: var(--size-small);
+  color: var(--ink-2);
+}
+
 .recording__text {
   margin-top: 8px;
   font-family: var(--font-serif);

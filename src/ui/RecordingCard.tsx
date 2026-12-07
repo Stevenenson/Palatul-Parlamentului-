@@ -38,6 +38,9 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
   const recording = room.recordings[current]
   const { stepRecording, showRecording, set } = useTour.getState()
   const video = recording.media.kind === 'video' ? recording.media : null
+  // The demolitions room speaks of photos; the halls keep their wording, also while their slides are test images.
+  const noun = room.slides === 'photos' ? 'photo' : 'video'
+  const Noun = noun === 'photo' ? 'Photo' : 'Video'
 
   // Sunetul și pauza se aplică filmării chiar în click: Safari și iPhone opresc o filmare
   // căreia i se dă sunet în afara unui gest al utilizatorului.
@@ -72,15 +75,15 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
   const inDialog = (event: PointerEvent<HTMLElement>) => Boolean((event.target as HTMLElement).closest('dialog'))
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    // Butoanele rămân butoane; gestul pornește doar de pe restul cardului.
-    if (inDialog(event) || (event.target as HTMLElement).closest('button')) return
+    // Butoanele rămân butoane (and the source link stays a link); gestul pornește doar de pe restul cardului.
+    if (inDialog(event) || (event.target as HTMLElement).closest('button, a')) return
     if (swipeStart(event.clientX)) event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   return (
     <section
       className="recording"
-      aria-label={`Videos from ${room.name}`}
+      aria-label={`${Noun}s from ${room.name}`}
       onPointerDown={onPointerDown}
       onPointerMove={(event) => {
         if (!inDialog(event)) swipeMove(event.clientX)
@@ -94,7 +97,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
     >
       <div className="recording__top">
         <p className="recording__count">
-          Video {current + 1} of {count}
+          {Noun} {current + 1} of {count}
         </p>
         {recording.demo && <p className="tag">Test content</p>}
       </div>
@@ -117,13 +120,18 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
       <div aria-live="polite">
         <h3>{recording.title}</h3>
         <p className="recording__who">{recording.who}</p>
-        <p className="recording__text">{recording.text}</p>
+        {recording.text && <p className="recording__text">{recording.text}</p>}
+        {recording.source && (
+          <a className="link recording__source" href={recording.source.url} target="_blank" rel="noreferrer">
+            Source: {recording.source.label}
+          </a>
+        )}
       </div>
       <div className="recording__controls">
         <button
           type="button"
           className="icon-btn round"
-          aria-label="Previous video"
+          aria-label={`Previous ${noun}`}
           onClick={() => stepRecording(index, -1)}
         >
           <Icon d={ICONS.previous} />
@@ -134,7 +142,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
               <button
                 type="button"
                 className="dot"
-                aria-label={`Video ${i + 1}: ${item.title}`}
+                aria-label={`${Noun} ${i + 1}: ${item.title}`}
                 aria-current={i === current ? 'true' : undefined}
                 onClick={() => showRecording(index, i)}
               />
@@ -144,7 +152,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
         <button
           type="button"
           className="icon-btn round"
-          aria-label="Next video"
+          aria-label={`Next ${noun}`}
           onClick={() => stepRecording(index, 1)}
         >
           <Icon d={ICONS.next} />
@@ -172,7 +180,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
                 <Icon d={muted ? ICONS.soundOff : ICONS.soundOn} />
               </button>
             )}
-            <button type="button" className="icon-btn" aria-label="Open the video full size" onClick={openLarge}>
+            <button type="button" className="icon-btn" aria-label={`Open the ${noun} full size`} onClick={openLarge}>
               <Icon d={ICONS.expand} />
             </button>
           </span>
@@ -192,7 +200,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
             <img src={recording.media.src} alt={recording.title} />
           ))}
         <form method="dialog" className="lightbox__bar">
-          <button className="btn btn--primary">Close the video</button>
+          <button className="btn btn--primary">Close the {noun}</button>
         </form>
       </dialog>
     </section>

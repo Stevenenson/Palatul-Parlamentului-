@@ -366,11 +366,53 @@ function plenary(parts: Parts, room: RoomSpec) {
   parts.add('gold', ...floorFrame(L - 20.6, D - 13.6, 0.2, 0, 0.06, 1.5))
 }
 
+/**
+ * The demolitions room: not a real hall, but a quiet exhibition room for old photographs. Bare walls with a stone
+ * dado, dark empty frames along the side walls, track lights on the ceiling and two benches facing the
+ * hologram's frame. Restrained on purpose: no chandeliers, no gilded carpet.
+ */
+function archive(parts: Parts, room: RoomSpec) {
+  const [L, H, D] = room.size
+  addEnvelope(parts, L, H, D)
+
+  const sides: Side[] = ['-x', '+x', '-z', '+z']
+  for (const side of sides) {
+    const run = side.endsWith('z') ? L : D
+    parts.add('inlay', wallBox(side, L, D, 0, 0.45, run, 0.9, 0.08))
+    parts.add('trim', wallBox(side, L, D, 0, 1.35, run, 0.12, 0.14))
+  }
+  // Frames on the side walls, each with a small light above it: the rest of the exhibition.
+  for (const side of ['-x', '+x', '+z'] as Side[]) {
+    for (const u of [-7.5, 0, 7.5]) {
+      parts.add('mount', onWall(side, L, D, u, 2.5, 3.6, 2.6, { inset: 0.06 }))
+      parts.add('woodDark', ...wallFrame(side, L, D, u, 2.4, 3.8, 2.8, 0.1, 0.14))
+      addSconce(parts, side, L, D, u, 6.2)
+    }
+  }
+  // On the hologram's wall, only pilasters and lights outside its frame.
+  for (const u of [-9.5, 9.5]) {
+    parts.add('trim', wallBox('-z', L, D, u, 0, 1, H - 1.15, 0.22))
+    addSconce(parts, '-z', L, D, u, 6.2)
+  }
+
+  // Two track lights along the ceiling.
+  for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
+
+  // A muted runner towards the frame, and two benches on it.
+  parts.add('inlay', floorPlane(7.4, D - 4.4, 0, 0.02, 0.6))
+  parts.add('accent', floorPlane(6.2, D - 5.6, 0, 0.05, 0.6))
+  for (const z of [-2.5, 2.5]) {
+    parts.add('woodDark', box(4.2, 0.1, 0.9, 0, 0.42, z))
+    parts.add('mount', box(0.16, 0.42, 0.7, -1.7, 0, z), box(0.16, 0.42, 0.7, 1.7, 0, z))
+  }
+}
+
 const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void> = {
   gallery,
   hall,
   round,
   plenary,
+  archive,
 }
 
 export type BuiltRoom = { group: Group; accent: MeshStandardMaterial; dispose: () => void }

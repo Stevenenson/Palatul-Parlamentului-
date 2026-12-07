@@ -138,6 +138,41 @@ try {
     expect((await currentStop(page)) === UNIRII, 'nu a ajuns în Sala Unirii')
   })
 
+  // The demolitions room: a virtual room after the halls, with its own pin on the map and photos instead of videos.
+  const DEMOLITIONS = last - 1
+
+  await check('the map pins the demolitions room, and its legend item leads there', async () => {
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[last])
+    await waitForCamera(page)
+    const legend = await page.locator('.legend__item').count()
+    expect(legend === 5, `the legend has ${legend} items`)
+    const pin = await page.evaluate(() => document.querySelector('.pin[href="#demolarile"]')?.style.visibility)
+    expect(pin === 'visible', `the room's pin is ${pin}`)
+    await page.click('.legend__item[href="#demolarile"]')
+    // The room is the map's neighbour: the page scrolls there instead of flying, so wait for the scroll.
+    await page.waitForFunction(
+      (y) => window.__tour.live.flightTo === null && Math.abs(window.scrollY - y) < 2,
+      anchors[DEMOLITIONS],
+      { timeout: 15000 },
+    )
+    await waitForCamera(page)
+    expect((await currentStop(page)) === DEMOLITIONS, `settled on stop ${await currentStop(page)}`)
+  })
+
+  await check('the demolitions room shows photos, one at a time and full size', async () => {
+    const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
+    expect((await text('#demolarile .panel__index')) === 'Virtual room', 'the panel does not say it is virtual')
+    expect((await text('#demolarile .recording__count')) === 'Photo 1 of 3', 'the card does not count photos')
+    // The halls keep their wording, also Cuza, whose test slides are images.
+    expect((await text('#sala-alexandru-ioan-cuza .recording__count')) === 'Video 1 of 3', 'Cuza counts photos')
+    await page.click('#demolarile .round[aria-label="Next photo"]')
+    expect((await text('#demolarile .recording__count')) === 'Photo 2 of 3', 'Next photo did not change the photo')
+    await page.click('#demolarile .icon-btn[aria-label="Open the photo full size"]')
+    await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
+    await page.click('#demolarile dialog[open] .btn')
+    expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
+  })
+
   await check('macheta se rotește cu drag și cu săgețile pe exterior', async () => {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[PALACE])
     await waitForCamera(page)
@@ -451,7 +486,7 @@ try {
 
   await check('fiecare pin de pe hartă duce în sala lui', async () => {
     const ids = await page.evaluate(() => [...document.querySelectorAll('.pin')].map((pin) => pin.getAttribute('href')))
-    expect(ids.length === 4, `sunt ${ids.length} pinuri`)
+    expect(ids.length === 5, `sunt ${ids.length} pinuri`)
     for (let i = 0; i < ids.length; i++) {
       await page.evaluate((y) => window.scrollTo(0, y), anchors[last])
       await waitForCamera(page)
@@ -651,7 +686,7 @@ try {
   await check('fără WebGL, pagina spune ce lipsește și arată filmările în carduri', async () => {
     await bare.waitForSelector('.notice', { timeout: 8000 })
     expect((await bare.locator('.stage canvas').count()) === 0, 'scena a fost totuși montată')
-    expect((await bare.locator('.recording__media').count()) === 4, 'cardurile nu arată filmările')
+    expect((await bare.locator('.recording__media').count()) === 5, 'cardurile nu arată filmările')
     expect((await bare.locator('#sala-unirii video.recording__media').count()) === 1, 'filmarea video nu are player')
     await bare.click('.topbar__nav a[href="#harta"]')
     const tops = await bare.evaluate(() => window.__tour.anchors())

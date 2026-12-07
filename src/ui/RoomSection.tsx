@@ -3,11 +3,16 @@ import { ROOMS, type RoomSpec } from '../content/rooms'
 import { toRoman } from '../content/roman'
 import { useTour } from '../state/tour'
 import { stopLink } from './links'
+import { HISTORY_URL } from './pages'
 import { PhotoStrip } from './PhotoStrip'
 import { RecordingCard } from './RecordingCard'
 
+/** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
+const HALL_COUNT = ROOMS.filter((room) => !room.virtual).length
+
 export function RoomSection({ room, index }: { room: RoomSpec; index: number }) {
   const titleId = `${room.id}-titlu`
+  const place = room.virtual ? 'room' : 'hall'
 
   return (
     <section
@@ -37,12 +42,18 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
         )}
         <article className="panel">
           <p className="panel__index">
-            <span aria-hidden="true">
-              Hall {toRoman(index + 1)} of {toRoman(ROOMS.length)}
-            </span>
-            <span className="sr-only">
-              Hall {index + 1} of {ROOMS.length}
-            </span>
+            {room.virtual ? (
+              'Virtual room'
+            ) : (
+              <>
+                <span aria-hidden="true">
+                  Hall {toRoman(index + 1)} of {toRoman(HALL_COUNT)}
+                </span>
+                <span className="sr-only">
+                  Hall {index + 1} of {HALL_COUNT}
+                </span>
+              </>
+            )}
           </p>
           <h2 id={titleId} tabIndex={-1}>
             {room.name}
@@ -58,7 +69,7 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
           </dl>
           {/* Restul stă pliat, ca panoul să lase sala la vedere. */}
           <details className="about">
-            <summary>About the hall</summary>
+            <summary>About the {place}</summary>
             <p>{room.text}</p>
             {room.facts.length > 2 && (
               <dl className="facts facts--panel">
@@ -71,9 +82,14 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
               </dl>
             )}
             <PhotoStrip room={room} />
+            {room.chapter && (
+              <a className="link" href={`${HISTORY_URL}#${room.chapter}`}>
+                Read the full chapter in the History
+              </a>
+            )}
           </details>
           <a className="link" {...stopLink('harta')}>
-            See the hall on the map
+            See the {place} on the map
           </a>
         </article>
         <RecordingCard room={room} index={index} />
