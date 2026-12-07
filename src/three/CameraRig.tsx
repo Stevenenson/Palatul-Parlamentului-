@@ -3,6 +3,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, type PerspectiveCamera, Spherical, Vector3 } from 'three'
 import { activeRoom, swipeCancel, swipeEnd, swipeMove, swipeStart } from '../state/swipe'
 import { CHURCHES } from '../content/churches'
+import { DEMOLITION_PHOTOS } from '../content/demolitions'
+import { ROOMS } from '../content/rooms'
+import { printInScene } from './rooms/demolitionBoard'
 import { live, useTour } from '../state/tour'
 import { ZOOM_STEP, setZoom, zoom, zoomBy } from '../state/zoom'
 import {
@@ -34,6 +37,30 @@ const PITCH_MAX = 0.42
 const PHI_MIN = 0.2
 const PHI_MAX = 1.5
 const FAR = 4200
+/** How long the camera takes to come from the whole board to a print, and back, in seconds. */
+const BOARD_SECONDS = 1.1
+/** How much of the free screen a print fills: of the height and width on wide screens, above the card on phones. */
+const BOARD_FILL = { wide: { h: 0.6, w: 0.56, lift: 0.07 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
+
+/** The demolitions room's board, and where its prints are in the scene (for the camera to follow the string). */
+const BOARD_ROOM = ROOMS.findIndex((room) => room.hologram.kind === 'board')
+const BOARD_PRINTS = BOARD_ROOM < 0 ? [] : DEMOLITION_PHOTOS.map((photo) => printInScene(photo, ROOMS[BOARD_ROOM]))
+
+/**
+ * The camera on print `n` of the board: straight in front of it, as far as it takes for the print to fill the free
+ * part of the screen (the framing puts the target beside the panel on wide screens, above the card on phones).
+ */
+function boardPose(n: number, fov: number, aspect: number, narrow: boolean, out: Pose) {
+  const print = BOARD_PRINTS[n]
+  const fill = narrow ? BOARD_FILL.narrow : BOARD_FILL.wide
+  const tan = Math.tan(MathUtils.degToRad(fovForAspect(fov, aspect)) / 2)
+  const distance = Math.max(print.h / fill.h, print.w / (fill.w * aspect)) / (2 * tan)
+  // Aim a little below the print on wide screens, so it sits higher, clear of the card in the lower right.
+  const below = fill.lift * 2 * tan * distance
+  out.target.set(print.x, print.y - below, print.z)
+  out.position.set(print.x, print.y - below, print.z + distance)
+  out.fov = fov
+}
 const FAR_CITY = 9000
 /** How long the camera takes to reach a church, and to come back, in seconds. */
 const FOCUS_SECONDS = 1.3
@@ -113,6 +140,11 @@ export function CameraRig() {
     focusPose: makePose(),
     focusGoal: makePose(),
     focusIndex: -1,
+    /** The same for the prints of the demolitions board. */
+    boardK: 0,
+    boardPose: makePose(),
+    boardGoal: makePose(),
+    boardIndex: -1,
   })
 
   useEffect(() => {
@@ -374,6 +406,41 @@ export function CameraRig() {
       r.pose.position.lerp(r.focusPose.position, focus)
       r.pose.target.lerp(r.focusPose.target, focus)
       r.pose.fov = MathUtils.lerp(r.pose.fov, r.focusPose.fov, focus)
+    }
+
+    // 1c. The demolitions board: the first slide shows the whole board, then the camera follows the red string
+    // from print to print, gliding along the wall.
+    const boardStop = STOPS.findIndex((s) => s.room === ROOMS[BOARD_ROOM])
+    let printWanted = -1
+    if (boardStop >= 0 && !r.flight && Math.abs(live.t - boardStop) < 0.3) {
+      const room = ROOMS[BOARD_ROOM]
+      const count = room.recordings.length
+      const slide = ((Math.round(useTour.getState().recording[BOARD_ROOM]) % count) + count) % count
+      if (!room.recordings[slide].overview) printWanted = slide - 1
+    }
+    if (printWanted >= 0 && printWanted < BOARD_PRINTS.length) {
+      boardPose(printWanted, r.pose.fov, size.width / size.height, narrowFrame, r.boardGoal)
+      if (r.boardK === 0 || r.boardIndex === -1 || instant) {
+        r.boardPose.position.copy(r.boardGoal.position)
+        r.boardPose.target.copy(r.boardGoal.target)
+      } else {
+        const k = 1 - Math.exp(-3.4 * dt)
+        r.boardPose.position.lerp(r.boardGoal.position, k)
+        r.boardPose.target.lerp(r.boardGoal.target, k)
+      }
+      r.boardPose.fov = r.boardGoal.fov
+      r.boardIndex = printWanted
+    }
+    const boardTo = printWanted >= 0 ? 1 : 0
+    if (instant) r.boardK = boardTo
+    else if (boardTo > r.boardK) r.boardK = Math.min(1, r.boardK + dt / BOARD_SECONDS)
+    else if (boardTo < r.boardK) r.boardK = Math.max(0, r.boardK - dt / BOARD_SECONDS)
+    if (r.boardK === 0) r.boardIndex = -1
+    const boardFocus = MathUtils.smootherstep(r.boardK, 0, 1)
+    live.boardFocus = boardFocus
+    if (boardFocus > 0) {
+      r.pose.position.lerp(r.boardPose.position, boardFocus)
+      r.pose.target.lerp(r.boardPose.target, boardFocus)
     }
 
     // 2. Rotirea făcută de utilizator, valabilă doar cât stăm pe o oprire.

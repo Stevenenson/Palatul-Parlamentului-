@@ -1765,6 +1765,11 @@ h2 {
   transform: scale(1.35);
 }
 
+/* The whole board of the demolitions room: a small square before the photos' round dots. */
+.dot--overview::before {
+  border-radius: 1px;
+}
+
 .recording__video {
   display: flex;
   margin-left: auto;

@@ -2,12 +2,16 @@ import type { DemolitionPhoto } from '../../content/demolitions'
 import type { PastData } from '../city/era'
 
 /**
- * The investigation board on the end wall of "The demolitions": the 1911 street plan of the cleared area in the
- * middle, the old photos pinned around it, typed notes and red strings between them. Drawn once on a canvas.
+ * The investigation board on the end wall of "The demolitions". A thick red string runs from print to print, in
+ * the order of `DEMOLITION_PHOTOS`, and the camera follows it: the whole board first, then each photo close up.
+ * Each print has its fact note beside it, so the note is in the same close-up frame. A smaller sheet with the 1911
+ * street plan shows the palace and the Mihai Vodă monastery.
+ *
+ * The board itself (background, map, notes, strings) is one canvas; the prints are separate meshes with their own
+ * sharper textures (`drawPrint`), so a photo stays as sharp as its file allows when the camera comes close.
  *
  * Every sentence on it comes from the History chapter "The demolitions" (`history.ts`, `capitol-demolarile`) or
- * from the room's facts. A string ends on a map pin only where the place is known (the palace, the Mihai Vodă
- * monastery from the 1911 plan, the church's place today); otherwise it ties two notes or prints together.
+ * from the room's facts. A string ends on a map pin only where the place is known.
  *
  * Units are centimetres on the wall, from the board's top-left corner.
  */
@@ -16,8 +20,17 @@ export const BOARD = { width: 2000, height: 720 }
 /** The part of the old city shown on the map, in metres of the scene (x to the right, z down = south). */
 const MAP_AREA = { x0: -700, x1: 820, z0: -380, z1: 660 }
 /** Where the map sits on the board. */
-const MAP = { x: 600, y: 36, w: 800, h: 0 }
+const MAP = { x: 46, y: 436, w: 400, h: 0 }
 MAP.h = (MAP.w * (MAP_AREA.z1 - MAP_AREA.z0)) / (MAP_AREA.x1 - MAP_AREA.x0)
+/** The map sheet's tilt, in radians. */
+const MAP_TILT = (0.8 * Math.PI) / 180
+
+/** A print: white border, the photo in a fixed 16:10 window (letterboxed if needed), and a typed label. */
+export const PRINT = { border: 14, photoAspect: 1.6, label: 64 }
+export function printSize(width: number) {
+  const photoH = width / PRINT.photoAspect
+  return { w: width + PRINT.border * 2, h: photoH + PRINT.border * 2 + PRINT.label, photoH }
+}
 
 /** Places pinned on the map, in metres: the same points the tour uses for its labels and churches. */
 const PLACES = {
@@ -39,15 +52,18 @@ type Note = {
   body: string
 }
 
-/** The notes: wording from the History chapter "The demolitions" and the room's facts, nothing else. */
+/**
+ * The notes: wording from the History chapter "The demolitions" and the room's facts, nothing else. Each photo's
+ * note sits beside its print: 1 the area, 2 the people, 3 the churches, 4 the other buildings.
+ */
 const NOTES: Note[] = [
-  { id: 'area', x: 430, y: 26, w: 190, tilt: -3, paper: 'yellow', head: 'over 7 km²', body: 'of the old city demolished' },
-  { id: 'people', x: 432, y: 548, w: 200, tilt: 2.5, paper: 'yellow', head: 'over 40,000', body: 'people moved' },
+  { id: 'area', x: 512, y: 50, w: 200, tilt: -2.5, paper: 'yellow', head: 'over 7 km²', body: 'of the old city demolished' },
+  { id: 'people', x: 990, y: 440, w: 210, tilt: 2.2, paper: 'yellow', head: 'over 40,000', body: 'people moved' },
   {
     id: 'churches',
-    x: 1345,
-    y: 22,
-    w: 230,
+    x: 1490,
+    y: 36,
+    w: 210,
     tilt: 2,
     paper: 'white',
     head: '1977–1989',
@@ -55,9 +71,9 @@ const NOTES: Note[] = [
   },
   {
     id: 'white-church',
-    x: 1360,
-    y: 520,
-    w: 245,
+    x: 1722,
+    y: 50,
+    w: 240,
     tilt: -2.2,
     paper: 'card',
     head: '1984',
@@ -65,9 +81,9 @@ const NOTES: Note[] = [
   },
   {
     id: 'mihai-voda',
-    x: 938,
-    y: 540,
-    w: 300,
+    x: 740,
+    y: 40,
+    w: 250,
     tilt: 1.2,
     paper: 'white',
     head: '1985',
@@ -75,9 +91,9 @@ const NOTES: Note[] = [
   },
   {
     id: 'others',
-    x: 652,
-    y: 536,
-    w: 268,
+    x: 1222,
+    y: 456,
+    w: 256,
     tilt: -1.4,
     paper: 'card',
     head: 'Also torn down',
@@ -85,18 +101,17 @@ const NOTES: Note[] = [
   },
 ]
 
-/** Red strings: from a note or print (`photo-n`, counted from 1) to a map pin or to another note or print. */
+/** Thin red strings: from a note or print (`photo-n`, counted from 1) to a map pin or to another note or print. */
 const STRINGS: [string, string][] = [
   ['mihai-voda', 'pin:monastery'],
   ['mihai-voda', 'pin:church'],
-  ['white-church', 'pin:monastery'],
+  ['white-church', 'churches'],
   ['churches', 'mihai-voda'],
   ['photo-4', 'pin:palace'],
   ['area', 'photo-1'],
   ['people', 'photo-2'],
-  ['others', 'photo-2'],
   ['churches', 'photo-3'],
-  ['white-church', 'photo-4'],
+  ['others', 'photo-4'],
 ]
 
 const FONT_MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace"
@@ -213,7 +228,7 @@ function paper(ctx: CanvasRenderingContext2D, w: number, h: number, color: strin
 function drawMap(ctx: CanvasRenderingContext2D, past: PastData, random: () => number) {
   ctx.save()
   ctx.translate(MAP.x, MAP.y)
-  ctx.rotate((-0.6 * Math.PI) / 180)
+  ctx.rotate(MAP_TILT)
   paper(ctx, MAP.w, MAP.h, '#e6dfcd', random)
   ctx.beginPath()
   ctx.rect(0, 0, MAP.w, MAP.h)
@@ -285,69 +300,31 @@ function drawMap(ctx: CanvasRenderingContext2D, past: PastData, random: () => nu
   // Title and source, typed on the sheet.
   ctx.save()
   ctx.translate(MAP.x, MAP.y)
-  ctx.rotate((-0.6 * Math.PI) / 180)
+  ctx.rotate(MAP_TILT)
   // A strip of paper glued over the plan, so the title and its source read clearly.
   ctx.fillStyle = 'rgba(240,234,218,0.94)'
-  ctx.fillRect(68, 10, 470, 80)
+  ctx.fillRect(8, 8, 300, 58)
   ctx.fillStyle = '#2a241c'
-  ctx.font = `600 28px ${FONT_HEAD}`
-  ctx.fillText('BUCHAREST · PLAN OF 1911', 80, 40)
-  ctx.font = `400 13px ${FONT_MONO}`
+  ctx.font = `600 18px ${FONT_HEAD}`
+  ctx.fillText('BUCHAREST · PLAN OF 1911', 16, 30)
+  ctx.font = `400 9.5px ${FONT_MONO}`
   ctx.fillStyle = 'rgba(42,36,28,0.8)'
-  ctx.fillText('Streets after the official city plan of 1911 (public domain).', 80, 62)
-  ctx.fillText('Hatched: the area cleared in the model. Red: the palace.', 80, 80)
+  ctx.fillText('Streets: city plan of 1911 (public domain).', 16, 46)
+  ctx.fillText('Hatched: cleared area (model). Red: palace.', 16, 59)
   ctx.restore()
 
   // Labels next to the pins.
   const label = (text: string, [x, y]: [number, number], dx: number, dy: number) => {
-    ctx.font = `500 16px ${FONT_MONO}`
-    const w = ctx.measureText(text).width + 12
+    ctx.font = `500 11px ${FONT_MONO}`
+    const w = ctx.measureText(text).width + 8
     ctx.fillStyle = 'rgba(245,240,226,0.92)'
-    ctx.fillRect(x + dx, y + dy - 16, w, 22)
+    ctx.fillRect(x + dx, y + dy - 11, w, 15)
     ctx.fillStyle = '#2a241c'
-    ctx.fillText(text, x + dx + 5, y + dy + 1)
+    ctx.fillText(text, x + dx + 4, y + dy)
   }
-  label('PALACE', toMap(...PLACES.palace), -34, -14)
-  label('Mihai Vodă Monastery, 1911', toMap(...PLACES.monastery), 10, -8)
-  label('the church today', toMap(...PLACES.church), 10, 14)
-}
-
-/** A print pinned to the board, with its typed label under it. Returns its outline for strings and highlights. */
-function drawPrint(
-  ctx: CanvasRenderingContext2D,
-  photo: DemolitionPhoto,
-  image: HTMLImageElement,
-  n: number,
-  random: () => number,
-): Print {
-  const { x, y, width, tilt } = photo.board
-  const border = 12
-  const imageH = (width * image.naturalHeight) / Math.max(1, image.naturalWidth)
-  const h = imageH + border * 2 + 56
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate((tilt * Math.PI) / 180)
-  paper(ctx, width + border * 2, h, '#efebe1', random)
-  ctx.filter = 'grayscale(1) contrast(1.05)'
-  ctx.drawImage(image, border, border, width, imageH)
-  ctx.filter = 'none'
-  ctx.fillStyle = '#25211b'
-  ctx.font = `500 16px ${FONT_MONO}`
-  ctx.fillText(`No. ${n} — ${photo.year ? `${photo.title}, ${photo.year}` : photo.title}`, border, border + imageH + 26, width)
-  ctx.font = `400 14px ${FONT_MONO}`
-  ctx.fillStyle = 'rgba(37,33,27,0.7)'
-  ctx.fillText(photo.credit, border, border + imageH + 47, width)
-  // Two strips of tape at the top corners.
-  ctx.fillStyle = 'rgba(232,224,196,0.7)'
-  for (const tx of [-8, width + border * 2 - 52]) {
-    ctx.save()
-    ctx.translate(tx + 30, -4)
-    ctx.rotate(tx < 0 ? -0.5 : 0.5)
-    ctx.fillRect(-30, -9, 60, 18)
-    ctx.restore()
-  }
-  ctx.restore()
-  return { x, y, w: width + border * 2, h, tilt }
+  label('PALACE', toMap(...PLACES.palace), -22, -10)
+  label('Mihai Vodă, 1911', toMap(...PLACES.monastery), 8, -6)
+  label('the church today', toMap(...PLACES.church), 8, 12)
 }
 
 function drawNote(ctx: CanvasRenderingContext2D, note: Note, random: () => number): Print {
@@ -429,6 +406,45 @@ function scraps(ctx: CanvasRenderingContext2D, random: () => number) {
   }
 }
 
+/**
+ * A print on its own canvas, `pixelsPerCm` sharp, with a transparent margin for its shadow: white border, the photo
+ * letterboxed in a 16:10 window, a pin at the top and the typed label. Returns the canvas and its margin in cm.
+ */
+export function drawPrint(photo: DemolitionPhoto, image: HTMLImageElement | null, n: number, pixelsPerCm: number) {
+  const margin = 10
+  const { w, h, photoH } = printSize(photo.board.width)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round((w + margin * 2) * pixelsPerCm)
+  canvas.height = Math.round((h + margin * 2) * pixelsPerCm)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('No 2D canvas.')
+  ctx.scale(pixelsPerCm, pixelsPerCm)
+  ctx.translate(margin, margin)
+  const random = seeded(100 + n)
+  paper(ctx, w, h, '#efebe1', random)
+  const b = PRINT.border
+  const inner = photo.board.width
+  ctx.fillStyle = '#1d1c1a'
+  ctx.fillRect(b, b, inner, photoH)
+  if (image) {
+    const aspect = image.naturalWidth / Math.max(1, image.naturalHeight)
+    const dw = aspect > PRINT.photoAspect ? inner : photoH * aspect
+    const dh = aspect > PRINT.photoAspect ? inner / aspect : photoH
+    ctx.imageSmoothingQuality = 'high'
+    ctx.filter = 'grayscale(1) contrast(1.05)'
+    ctx.drawImage(image, b + (inner - dw) / 2, b + (photoH - dh) / 2, dw, dh)
+    ctx.filter = 'none'
+  }
+  ctx.fillStyle = '#25211b'
+  ctx.font = `500 19px ${FONT_MONO}`
+  ctx.fillText(photo.year ? `${photo.title}, ${photo.year}` : photo.title, b, b + photoH + 28, inner)
+  ctx.font = `400 15px ${FONT_MONO}`
+  ctx.fillStyle = 'rgba(37,33,27,0.7)'
+  ctx.fillText(photo.credit, b, b + photoH + 50, inner)
+  pin(ctx, w / 2, 7)
+  return { canvas, margin }
+}
+
 function loadImage(src: string) {
   const image = new Image()
   image.decoding = 'async'
@@ -439,21 +455,87 @@ function loadImage(src: string) {
   )
 }
 
-export type DemolitionBoard = {
-  canvas: HTMLCanvasElement
-  /** Marks the print of the card's current photo (`-1`: none). Returns true if the canvas changed. */
-  highlight: (index: number) => boolean
+/** A print's outline as the board sees it, from its slot. */
+function printOf(photo: DemolitionPhoto): Print {
+  const { w, h } = printSize(photo.board.width)
+  return { x: photo.board.x, y: photo.board.y, w, h, tilt: photo.board.tilt }
+}
+
+/** The centre of a tilted print, in board centimetres. */
+export function printCentre(photo: DemolitionPhoto) {
+  const p = printOf(photo)
+  const a = (p.tilt * Math.PI) / 180
+  const cx = p.w / 2
+  const cy = p.h / 2
+  return { x: p.x + cx * Math.cos(a) - cy * Math.sin(a), y: p.y + cx * Math.sin(a) + cy * Math.cos(a) }
 }
 
 /**
- * Draws the board at `pixelsPerCm` (1.5 gives a 3000 × 1080 texture). The finished drawing is kept on a second
- * canvas, so marking another print only copies it back and adds the mark.
+ * The path: a thick red string from each print's right edge to the next print's left edge, through the gaps between
+ * them, and a numbered disc on each print's top-left corner. It is drawn on its own transparent canvas, laid in
+ * front of the prints, so the prints never hide it.
+ */
+function path(ctx: CanvasRenderingContext2D, photos: DemolitionPhoto[]) {
+  const prints = photos.map(printOf)
+  ctx.save()
+  ctx.strokeStyle = RED
+  ctx.lineWidth = 5
+  ctx.lineCap = 'round'
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'
+  ctx.shadowBlur = 5
+  ctx.shadowOffsetY = 3
+  const ends: Anchor[] = []
+  for (let i = 0; i + 1 < prints.length; i++) {
+    const p = prints[i]
+    const q = prints[i + 1]
+    const a = { x: p.x + p.w - 6, y: p.y + p.h * 0.5 }
+    const b = { x: q.x + 6, y: q.y + q.h * 0.5 }
+    ends.push(a, b)
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.bezierCurveTo(a.x + 90, a.y, b.x - 90, b.y, b.x, b.y)
+    ctx.stroke()
+  }
+  ctx.restore()
+  for (const end of ends) pin(ctx, end.x, end.y)
+  prints.forEach((p, i) => {
+    const x = p.x + 4
+    const y = p.y + 2
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'
+    ctx.shadowBlur = 6
+    ctx.shadowOffsetY = 2
+    ctx.fillStyle = RED
+    ctx.beginPath()
+    ctx.arc(x, y, 24, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+    ctx.fillStyle = '#fff'
+    ctx.font = `600 26px ${FONT_HEAD}`
+    ctx.textAlign = 'center'
+    ctx.fillText(String(i + 1), x, y + 9)
+    ctx.textAlign = 'start'
+  })
+}
+
+export type DemolitionBoard = {
+  /** The board without the prints. */
+  canvas: HTMLCanvasElement
+  /** The red path and the numbered discs, transparent, same size as the board: laid in front of the prints. */
+  path: HTMLCanvasElement
+  /** One canvas per photo, with its margin in cm (see `drawPrint`). */
+  prints: { canvas: HTMLCanvasElement; margin: number }[]
+}
+
+/**
+ * Draws the board at `pixelsPerCm` (1.6 gives a 3200 × 1152 texture) and each print at `printPixelsPerCm`.
  */
 export async function createDemolitionBoard(
   past: PastData,
   photos: DemolitionPhoto[],
   sources: string[],
   pixelsPerCm: number,
+  printPixelsPerCm: number,
 ): Promise<DemolitionBoard> {
   const [images] = await Promise.all([
     Promise.all(sources.map(loadImage)),
@@ -462,26 +544,20 @@ export async function createDemolitionBoard(
     document.fonts.load(`600 28px 'Cinzel Variable'`),
   ])
   const random = seeded(1985)
-  const base = document.createElement('canvas')
-  base.width = Math.round(BOARD.width * pixelsPerCm)
-  base.height = Math.round(BOARD.height * pixelsPerCm)
-  const ctx = base.getContext('2d')
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(BOARD.width * pixelsPerCm)
+  canvas.height = Math.round(BOARD.height * pixelsPerCm)
+  const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('No 2D canvas.')
   ctx.scale(pixelsPerCm, pixelsPerCm)
 
   background(ctx, random)
   scraps(ctx, random)
   drawMap(ctx, past, random)
+  // The strings go under the notes (a note's pin sits at its top, so only the pin is needed to place them).
   const anchors = new Map<string, Anchor>()
-  const prints: Print[] = []
-  photos.forEach((photo, i) => {
-    const image = images[i]
-    if (!image) return
-    const print = drawPrint(ctx, photo, image, i + 1, random)
-    prints[i] = print
-    anchors.set(`photo-${i + 1}`, topPin(print))
-  })
-  for (const note of NOTES) anchors.set(note.id, topPin(drawNote(ctx, note, random)))
+  photos.forEach((photo, i) => anchors.set(`photo-${i + 1}`, topPin(printOf(photo))))
+  for (const note of NOTES) anchors.set(note.id, topPin({ ...note, h: 0 }))
   for (const [key, place] of Object.entries(PLACES)) {
     const [x, y] = toMap(place[0], place[1])
     anchors.set(`pin:${key}`, { x, y })
@@ -491,31 +567,38 @@ export async function createDemolitionBoard(
     const b = anchors.get(to)
     if (a && b) string(ctx, a, b)
   }
-  for (const anchor of anchors.values()) pin(ctx, anchor.x, anchor.y)
+  for (const note of NOTES) drawNote(ctx, note, random)
+  for (const [key, anchor] of anchors) if (!key.startsWith('photo-')) pin(ctx, anchor.x, anchor.y)
 
-  const canvas = document.createElement('canvas')
-  canvas.width = base.width
-  canvas.height = base.height
-  const out = canvas.getContext('2d')
-  if (!out) throw new Error('No 2D canvas.')
-  let current = -2
-  const highlight = (index: number) => {
-    if (index === current) return false
-    current = index
-    out.setTransform(1, 0, 0, 1, 0, 0)
-    out.drawImage(base, 0, 0)
-    const print = prints[index]
-    if (!print) return true
-    out.scale(pixelsPerCm, pixelsPerCm)
-    out.translate(print.x, print.y)
-    out.rotate((print.tilt * Math.PI) / 180)
-    out.strokeStyle = RED
-    out.lineWidth = 4
-    out.shadowColor = 'rgba(179,38,30,0.8)'
-    out.shadowBlur = 14
-    out.strokeRect(-7, -7, print.w + 14, print.h + 14)
-    return true
+  const pathCanvas = document.createElement('canvas')
+  pathCanvas.width = canvas.width
+  pathCanvas.height = canvas.height
+  const pathCtx = pathCanvas.getContext('2d')
+  if (!pathCtx) throw new Error('No 2D canvas.')
+  pathCtx.scale(pixelsPerCm, pixelsPerCm)
+  path(pathCtx, photos)
+
+  const prints = photos.map((photo, i) => drawPrint(photo, images[i], i + 1, printPixelsPerCm))
+  return { canvas, path: pathCanvas, prints }
+}
+
+/** Where a print is in the scene: its centre, its size in metres and its tilt, for its mesh and for the camera. */
+export function printInScene(
+  photo: DemolitionPhoto,
+  room: { floor: [number, number, number]; hologram: { at: [number, number, number]; width: number } },
+) {
+  const scale = room.hologram.width / BOARD.width
+  const [fx, fy, fz] = room.floor
+  const [hx, hy, hz] = room.hologram.at
+  const centre = printCentre(photo)
+  const { w, h } = printSize(photo.board.width)
+  return {
+    x: fx + hx + (centre.x - BOARD.width / 2) * scale,
+    y: fy + hy + (BOARD.height - centre.y) * scale,
+    /** The board's face; prints sit just in front of it. */
+    z: fz + hz + 0.1,
+    w: w * scale,
+    h: h * scale,
+    tilt: (photo.board.tilt * Math.PI) / 180,
   }
-  highlight(-1)
-  return { canvas, highlight }
 }

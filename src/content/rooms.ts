@@ -34,6 +34,8 @@ export type Recording = {
   demo: boolean
   /** Where a photo comes from; the card links to it. */
   source?: { label: string; url: string }
+  /** The slide that shows the whole board of the demolitions room: not counted as a photo, no "full size". */
+  overview?: boolean
 }
 
 export type Photo = { src: string; alt: string }

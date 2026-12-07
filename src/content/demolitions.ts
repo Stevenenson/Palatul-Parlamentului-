@@ -13,7 +13,7 @@
  *     year: '1985',
  *     credit: 'Photo: author name, CC BY-SA 4.0',
  *     source: { label: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/wiki/File:...' },
- *     board: { x: 40, y: 40, width: 330, tilt: -2 },
+ *     board: { x: 40, y: 36, width: 440, tilt: -1.4 },
  *   },
  *
  * While the list is empty, the room shows three placeholders marked "Test content".
@@ -36,7 +36,8 @@ export type DemolitionPhoto = {
   source?: { label: string; url: string }
   /**
    * Where the print is pinned on the room's investigation board (`demolitionBoard.ts`), in centimetres from the
-   * board's top-left corner (the board is 2000 × 720, `BOARD`), its width, and its tilt in degrees.
+   * board's top-left corner (the board is 2000 × 720, `BOARD`), its width, and its tilt in degrees. The red string
+   * runs through the prints in the order of this list, and the camera follows it.
    */
   board: { x: number; y: number; width: number; tilt: number }
 }
@@ -49,25 +50,25 @@ export const DEMOLITION_PHOTOS: DemolitionPhoto[] = [
     file: 'demolare-1.jpg',
     title: 'A building with its roof torn open',
     credit: PENDING,
-    board: { x: 40, y: 40, width: 330, tilt: -2.5 },
+    board: { x: 40, y: 36, width: 440, tilt: -1.4 },
   },
   {
     file: 'demolare-2.jpg',
     title: 'A street cleared for the lorries',
     credit: 'Photo: Andrei Pandele',
-    board: { x: 36, y: 375, width: 380, tilt: 1.8 },
+    board: { x: 520, y: 330, width: 440, tilt: 1.2 },
   },
   {
     file: 'demolare-3.jpg',
     title: 'A villa half torn down, flats behind',
     credit: PENDING,
-    board: { x: 1625, y: 36, width: 330, tilt: 2.2 },
+    board: { x: 1020, y: 30, width: 440, tilt: -1 },
   },
   {
     file: 'demolare-4.jpg',
     title: 'Cranes over the palace site',
     credit: PENDING,
-    board: { x: 1615, y: 380, width: 340, tilt: -1.6 },
+    board: { x: 1500, y: 330, width: 440, tilt: 1.3 },
   },
 ]
 
@@ -86,7 +87,16 @@ export function demolitionRecordings(): Recording[] {
       demo: true,
     }))
   }
-  return DEMOLITION_PHOTOS.map((photo, i) => ({
+  const overview: Recording = {
+    id: 'demolarile-board',
+    title: 'The whole board',
+    who: `${DEMOLITION_PHOTOS.length} photos along the red string`,
+    text: 'Follow the string from one photo to the next: use the arrows, or swipe.',
+    media: { kind: 'image', src: `${MEDIA}demolitions/${DEMOLITION_PHOTOS[0].file}` },
+    demo: false,
+    overview: true,
+  }
+  const photos = DEMOLITION_PHOTOS.map((photo, i): Recording => ({
     id: `demolarile-${i + 1}`,
     title: photo.year ? `${photo.title}, ${photo.year}` : photo.title,
     who: photo.credit,
@@ -95,4 +105,5 @@ export function demolitionRecordings(): Recording[] {
     demo: false,
     source: photo.source,
   }))
+  return [overview, ...photos]
 }

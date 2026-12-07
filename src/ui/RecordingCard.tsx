@@ -34,13 +34,19 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const count = room.recordings.length
-  const current = wrapIndex(position, count)
+  // Without the 3D scene there is no board to show: the overview slide gives way to the first photo.
+  const at = wrapIndex(position, count)
+  const current = failed && room.recordings[at].overview ? wrapIndex(at + 1, count) : at
   const recording = room.recordings[current]
   const { stepRecording, showRecording, set } = useTour.getState()
   const video = recording.media.kind === 'video' ? recording.media : null
   // The demolitions room speaks of photos; the halls keep their wording, also while their slides are test images.
   const noun = room.slides === 'photos' ? 'photo' : 'video'
   const Noun = noun === 'photo' ? 'Photo' : 'Video'
+  // An overview slide (the whole board of the demolitions room) is not counted among the photos.
+  const leading = room.recordings.findIndex((item) => !item.overview)
+  const counted = room.recordings.filter((item) => !item.overview).length
+  const label = (i: number) => (room.recordings[i].overview ? 'The board' : `${Noun} ${i - leading + 1} of ${counted}`)
 
   // Sunetul și pauza se aplică filmării chiar în click: Safari și iPhone opresc o filmare
   // căreia i se dă sunet în afara unui gest al utilizatorului.
@@ -96,13 +102,12 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
       }}
     >
       <div className="recording__top">
-        <p className="recording__count">
-          {Noun} {current + 1} of {count}
-        </p>
+        <p className="recording__count">{label(current)}</p>
         {recording.demo && <p className="tag">Test content</p>}
       </div>
       {/* Fără scenă 3D nu există hologramă: filmarea se vede direct în card. */}
       {failed &&
+        !recording.overview &&
         (recording.media.kind === 'video' ? (
           <video
             key={recording.id}
@@ -141,8 +146,8 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
             <li key={item.id}>
               <button
                 type="button"
-                className="dot"
-                aria-label={`${Noun} ${i + 1}: ${item.title}`}
+                className={item.overview ? 'dot dot--overview' : 'dot'}
+                aria-label={`${item.overview ? 'The board' : `${Noun} ${i - leading + 1}`}: ${item.title}`}
                 aria-current={i === current ? 'true' : undefined}
                 onClick={() => showRecording(index, i)}
               />
@@ -180,9 +185,11 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
                 <Icon d={muted ? ICONS.soundOff : ICONS.soundOn} />
               </button>
             )}
-            <button type="button" className="icon-btn" aria-label={`Open the ${noun} full size`} onClick={openLarge}>
-              <Icon d={ICONS.expand} />
-            </button>
+            {!recording.overview && (
+              <button type="button" className="icon-btn" aria-label={`Open the ${noun} full size`} onClick={openLarge}>
+                <Icon d={ICONS.expand} />
+              </button>
+            )}
           </span>
         )}
       </div>

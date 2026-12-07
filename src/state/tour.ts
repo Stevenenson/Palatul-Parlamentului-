@@ -25,6 +25,8 @@ export const live = {
   plan: 0,
   /** 0..1: the camera is on a moved church (the panel is open). */
   focus: 0,
+  /** 0..1: the camera is close on a print of the demolitions board (not the whole board). */
+  boardFocus: 0,
   /** 0..1: the "Moved churches" mode is on (labels and highlights). */
   churches: 0,
   /** Macheta orașului s-a încărcat și s-a ridicat; scripturile de capturi așteaptă după ea. */
