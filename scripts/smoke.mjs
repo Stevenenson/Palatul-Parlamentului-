@@ -162,15 +162,23 @@ try {
   await check('the demolitions room shows photos, one at a time and full size', async () => {
     const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
     expect((await text('#demolarile .panel__index')) === 'Virtual room', 'the panel does not say it is virtual')
-    expect((await text('#demolarile .recording__count')) === 'Photo 1 of 3', 'the card does not count photos')
+    expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the card does not count photos')
     // The halls keep their wording, also Cuza, whose test slides are images.
     expect((await text('#sala-alexandru-ioan-cuza .recording__count')) === 'Video 1 of 3', 'Cuza counts photos')
     await page.click('#demolarile .round[aria-label="Next photo"]')
-    expect((await text('#demolarile .recording__count')) === 'Photo 2 of 3', 'Next photo did not change the photo')
+    expect((await text('#demolarile .recording__count')) === 'Photo 2 of 4', 'Next photo did not change the photo')
     await page.click('#demolarile .icon-btn[aria-label="Open the photo full size"]')
     await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
     await page.click('#demolarile dialog[open] .btn')
     expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
+  })
+
+  await check('the demolitions room has its investigation board drawn on the end wall', async () => {
+    const board = await page
+      .waitForFunction(() => window.__tour.board, null, { timeout: 15000 })
+      .then((handle) => handle.jsonValue())
+      .catch(() => null)
+    expect(board && board.width > 1000 && board.height > 300, 'the board was not drawn')
   })
 
   await check('macheta se rotește cu drag și cu săgețile pe exterior', async () => {

@@ -13,9 +13,12 @@
  *     year: '1985',
  *     credit: 'Photo: author name, CC BY-SA 4.0',
  *     source: { label: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/wiki/File:...' },
+ *     board: { x: 40, y: 40, width: 330, tilt: -2 },
  *   },
  *
  * While the list is empty, the room shows three placeholders marked "Test content".
+ *
+ * The photos are also pinned on the board on the room's end wall; each entry's `board` says where.
  */
 
 import type { Recording } from './rooms'
@@ -31,9 +34,42 @@ export type DemolitionPhoto = {
   credit: string
   /** Where the photo comes from. */
   source?: { label: string; url: string }
+  /**
+   * Where the print is pinned on the room's investigation board (`demolitionBoard.ts`), in centimetres from the
+   * board's top-left corner (the board is 2000 × 720, `BOARD`), its width, and its tilt in degrees.
+   */
+  board: { x: number; y: number; width: number; tilt: number }
 }
 
-export const DEMOLITION_PHOTOS: DemolitionPhoto[] = []
+/** Until the user sends years, places and sources, the titles only describe what each photo shows. */
+const PENDING = 'Source to be added'
+
+export const DEMOLITION_PHOTOS: DemolitionPhoto[] = [
+  {
+    file: 'demolare-1.jpg',
+    title: 'A building with its roof torn open',
+    credit: PENDING,
+    board: { x: 40, y: 40, width: 330, tilt: -2.5 },
+  },
+  {
+    file: 'demolare-2.jpg',
+    title: 'A street cleared for the lorries',
+    credit: 'Photo: Andrei Pandele',
+    board: { x: 36, y: 375, width: 380, tilt: 1.8 },
+  },
+  {
+    file: 'demolare-3.jpg',
+    title: 'A villa half torn down, flats behind',
+    credit: PENDING,
+    board: { x: 1625, y: 36, width: 330, tilt: 2.2 },
+  },
+  {
+    file: 'demolare-4.jpg',
+    title: 'Cranes over the palace site',
+    credit: PENDING,
+    board: { x: 1615, y: 380, width: 340, tilt: -1.6 },
+  },
+]
 
 const MEDIA = `${import.meta.env.BASE_URL}media/`
 const PLACEHOLDER = `${MEDIA}placeholders/foto-demolare.svg`
@@ -54,7 +90,7 @@ export function demolitionRecordings(): Recording[] {
     id: `demolarile-${i + 1}`,
     title: photo.year ? `${photo.title}, ${photo.year}` : photo.title,
     who: photo.credit,
-    text: '',
+    text: 'Described from the photo; its year and place will be added with its source.',
     media: { kind: 'image', src: `${MEDIA}demolitions/${photo.file}` },
     demo: false,
     source: photo.source,

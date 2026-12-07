@@ -67,7 +67,8 @@ export type RoomSpec = {
    */
   camera: { eye: Vec3; look: Vec3; fov: number; phone?: { eye: Vec3; look: Vec3 } }
   hologram: {
-    kind: 'table' | 'wall'
+    /** `board`: no hologram, but the investigation board of the demolitions room (`demolitionBoard.ts`), `width` wide. */
+    kind: 'table' | 'wall' | 'board'
     /** Baza hologramei, relativă la centrul pardoselii. */
     at: Vec3
     /** Rotație în jurul axei Y, astfel încât holograma să privească spre cameră. */
@@ -258,8 +259,8 @@ export const ROOMS: RoomSpec[] = [
     slides: 'photos',
     virtual: true,
     chapter: 'capitol-demolarile',
-    camera: { eye: [0, 4.4, 10.6], look: [0, 4.9, -12.5], fov: 46, phone: { eye: [0, 4.6, 7.4], look: [0, 6.4, -12.5] } },
-    hologram: { kind: 'wall', at: [0, 1.8, -12.42], yaw: 0, width: 11 },
+    camera: { eye: [1.3, 5, 5.2], look: [1.3, 5.1, -12.5], fov: 46, phone: { eye: [0, 4.6, 5.6], look: [0, 5.5, -12.5] } },
+    hologram: { kind: 'board', at: [0, 1.5, -12.42], yaw: 0, width: 20 },
     recordings: demolitionRecordings(),
     photos: [],
   },

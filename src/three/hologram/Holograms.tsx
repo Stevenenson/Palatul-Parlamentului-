@@ -17,6 +17,7 @@ import { ROOMS, type Recording, type RoomSpec } from '../../content/rooms'
 import { FIRST_ROOM_STOP } from '../../content/stops'
 import { pauseAllRecordings, recordingVideos } from '../../state/media'
 import { live, useTour, wrapIndex } from '../../state/tour'
+import { DemolitionBoardMesh } from '../rooms/DemolitionBoardMesh'
 import { containFit, createHaloMaterial, createHologramMaterial, createMotes } from './hologramMaterial'
 
 type Slide = { texture: Texture; aspect: number; video: HTMLVideoElement | null }
@@ -267,9 +268,13 @@ export function Holograms() {
 
   return (
     <>
-      {ROOMS.map((room, index) => (
-        <Hologram key={room.id} room={room} index={index} />
-      ))}
+      {ROOMS.map((room, index) =>
+        room.hologram.kind === 'board' ? (
+          <DemolitionBoardMesh key={room.id} room={room} index={index} />
+        ) : (
+          <Hologram key={room.id} room={room} index={index} />
+        ),
+      )}
     </>
   )
 }

@@ -40,6 +40,10 @@ export const MATERIALS = {
   /** Ferestre, luminatoare și becuri: lumină proprie, fără umbrire. */
   glow: new MeshBasicMaterial({ color: '#fffaf0' }),
   sky: new MeshBasicMaterial({ color: '#eef4f7' }),
+  /** The demolitions room: brick where the plaster has fallen, broken stone and plaster, dark cracks. */
+  brick: new MeshStandardMaterial({ color: '#94604a', roughness: 1 }),
+  rubble: new MeshStandardMaterial({ color: '#b5ab9b', roughness: 1 }),
+  crack: new MeshStandardMaterial({ color: '#4a443d', roughness: 1 }),
   /** Soclurile și ramele pe care stau hologramele. */
   mount: new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.55, metalness: 0.2 }),
 }

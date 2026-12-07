@@ -20,6 +20,7 @@ import {
   walls,
   type Side,
 } from './kit'
+import { BOARD } from './demolitionBoard'
 
 /**
  * Sălile ca machete stilizate, construite din cod. Originea fiecărei săli e centrul
@@ -74,6 +75,12 @@ function addMount(parts: Parts, room: RoomSpec) {
   if (room.hologram.kind === 'table') {
     parts.add('mount', cylinder(w * 0.2, 0.16, x, y + 0.92, z, 40))
     parts.add('gold', ring(w * 0.2, w * 0.215, y + 0.9, y + 1.1, 48).translate(x, 0, z))
+    return
+  }
+  // The board: a dark backing a little larger than the drawing, which sits on it (`DemolitionBoard`).
+  if (room.hologram.kind === 'board') {
+    const h = (w * BOARD.height) / BOARD.width
+    parts.add('mount', box(w + 0.3, h + 0.3, 0.08, x, y - 0.15, z + 0.04))
     return
   }
   // Rama stă pe perete, cu fața spre cameră; holograma se desenează în fața ei.
@@ -366,41 +373,130 @@ function plenary(parts: Parts, room: RoomSpec) {
   parts.add('gold', ...floorFrame(L - 20.6, D - 13.6, 0.2, 0, 0.06, 1.5))
 }
 
+/** A small seeded random generator: the ruin is the same on every visit. */
+function seeded(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/** A heap of broken brick, stone and plaster: tilted blocks, bigger and lower at the edge, piled in the middle. */
+function addRubble(parts: Parts, random: () => number, x: number, z: number, radius: number, height: number, count: number) {
+  const kinds = ['brick', 'rubble', 'rubble', 'inlay'] as const
+  for (let i = 0; i < count; i++) {
+    const r = radius * Math.sqrt(random())
+    const a = random() * Math.PI * 2
+    const rise = height * (1 - r / radius) * (0.4 + random() * 0.6)
+    const size = 0.18 + random() * 0.55
+    const block = box(size * (0.8 + random()), size * (0.5 + random() * 0.5), size, 0, -size * 0.25, 0)
+    block.rotateX((random() - 0.5) * 1.2)
+    block.rotateY(random() * Math.PI)
+    block.rotateZ((random() - 0.5) * 1.2)
+    block.translate(x + Math.cos(a) * r, rise, z + Math.sin(a) * r)
+    parts.add(kinds[Math.floor(random() * kinds.length)], block)
+  }
+}
+
+/** Where the plaster has come off a wall: a ragged patch of brick, a few rectangles overlapping. */
+function addBrickPatch(parts: Parts, random: () => number, side: Side, L: number, D: number, u: number, y: number, size: number) {
+  for (let i = 0; i < 4; i++) {
+    const w = size * (0.45 + random() * 0.6)
+    const h = size * (0.3 + random() * 0.45)
+    parts.add('brick', onWall(side, L, D, u + (random() - 0.5) * size * 0.7, y + (random() - 0.5) * size * 0.5, w, h, { inset: 0.02 + i * 0.002 }))
+  }
+}
+
 /**
- * The demolitions room: not a real hall, but a quiet exhibition room for old photographs. Bare walls with a stone
- * dado, dark empty frames along the side walls, track lights on the ceiling and two benches facing the
- * hologram's frame. Restrained on purpose: no chandeliers, no gilded carpet.
+ * The demolitions room: not a real hall, but an exhibition set up in a building being torn down. The end wall is
+ * whole and carries the investigation board (`demolitionBoard.ts`); the other walls have lost their plaster in
+ * places, the cornice is broken, rubble lies in heaps along the walls and a beam has come down. Two benches face
+ * the board. Everything is seeded, so the room is the same on every visit.
  */
 function archive(parts: Parts, room: RoomSpec) {
   const [L, H, D] = room.size
-  addEnvelope(parts, L, H, D)
+  const random = seeded(1984)
+  parts.add('floor', floorPlane(L, D))
+  parts.add('shell', ...walls(L, H, D))
+  parts.add('shell', ceilingPlane(L, D, 0, H, 0))
 
   const sides: Side[] = ['-x', '+x', '-z', '+z']
   for (const side of sides) {
     const run = side.endsWith('z') ? L : D
-    parts.add('inlay', wallBox(side, L, D, 0, 0.45, run, 0.9, 0.08))
-    parts.add('trim', wallBox(side, L, D, 0, 1.35, run, 0.12, 0.14))
-  }
-  // Frames on the side walls, each with a small light above it: the rest of the exhibition.
-  for (const side of ['-x', '+x', '+z'] as Side[]) {
-    for (const u of [-7.5, 0, 7.5]) {
-      parts.add('mount', onWall(side, L, D, u, 2.5, 3.6, 2.6, { inset: 0.06 }))
-      parts.add('woodDark', ...wallFrame(side, L, D, u, 2.4, 3.8, 2.8, 0.1, 0.14))
-      addSconce(parts, side, L, D, u, 6.2)
+    parts.add('trim', wallBox(side, L, D, 0, 0, run, 0.45, 0.12))
+    if (side === '-z') {
+      parts.add('trim', wallBox(side, L, D, 0, H - 0.7, run, 0.7, 0.35))
+      continue
+    }
+    // The cornice survives in pieces; between them the wall shows where it broke off.
+    let u = -run / 2
+    while (u < run / 2) {
+      const piece = Math.min(run / 2 - u, 1.5 + random() * 4)
+      if (random() > 0.35) parts.add('trim', wallBox(side, L, D, u + piece / 2, H - 0.7, piece, 0.7, 0.35))
+      else parts.add('brick', onWall(side, L, D, u + piece / 2, H - 0.9, piece * 0.9, 0.9, { inset: 0.02 }))
+      u += piece
     }
   }
-  // On the hologram's wall, only pilasters and lights outside its frame.
-  for (const u of [-9.5, 9.5]) {
-    parts.add('trim', wallBox('-z', L, D, u, 0, 1, H - 1.15, 0.22))
-    addSconce(parts, '-z', L, D, u, 6.2)
+
+  // Bare brick on the side and back walls, never on the board's wall.
+  for (const [side, u, y, size] of [
+    ['-x', -6, 3.5, 3.4],
+    ['-x', 5, 6.2, 2.6],
+    ['-x', 9, 1.4, 2.2],
+    ['+x', -3, 5, 3.8],
+    ['+x', 7.5, 2.2, 2.4],
+    ['+z', -6.5, 4.4, 3],
+    ['+z', 5, 6.8, 2.4],
+    ['-x', -10, 4.6, 2.6],
+    ['+x', -9.5, 6.4, 2.2],
+  ] as [Side, number, number, number][]) {
+    addBrickPatch(parts, random, side, L, D, u, y, size)
+  }
+  // A hole knocked through the back wall: dark, with its brick edge.
+  parts.add('brick', onWall('+z', L, D, 1.5, 1.1, 3.4, 3.6, { inset: 0.01 }))
+  parts.add('crack', onWall('+z', L, D, 1.5, 1.35, 2.8, 3.1, { inset: 0.025 }))
+
+  // Heaps of rubble in the corners and along the walls, clear of the board and the benches.
+  addRubble(parts, random, -9.2, 10.2, 2.4, 1.5, 70)
+  addRubble(parts, random, 9, 9.4, 2.8, 1.9, 90)
+  addRubble(parts, random, -9.6, -1, 1.7, 0.9, 40)
+  addRubble(parts, random, 9.6, -5, 1.5, 0.7, 34)
+  addRubble(parts, random, 1.5, 11.6, 1.6, 0.6, 30)
+  // Two low heaps at the foot of the board, in view while it is read; they stay under its lower edge.
+  addRubble(parts, random, -9.4, -10.6, 1.6, 1.1, 45)
+  addRubble(parts, random, 9.2, -10.8, 1.9, 1.2, 50)
+  addRubble(parts, random, -2.5, -11.2, 0.9, 0.5, 16)
+  // Small pieces scattered over the floor.
+  for (let i = 0; i < 60; i++) {
+    const size = 0.08 + random() * 0.18
+    const chip = box(size, size * 0.6, size * (0.6 + random()), 0, 0, 0)
+    chip.rotateY(random() * Math.PI)
+    chip.translate((random() - 0.5) * (L - 2), 0, (random() - 0.5) * (D - 3))
+    parts.add(random() < 0.4 ? 'brick' : 'rubble', chip)
   }
 
-  // Two track lights along the ceiling.
+  // A ceiling beam that has come down: one end on the floor, the other on the heap by the wall.
+  const beam = box(8.5, 0.45, 0.45, 0, -0.225, 0)
+  beam.rotateZ(0.34)
+  beam.rotateY(0.5)
+  beam.translate(5.4, 1.6, 7.4)
+  parts.add('woodDark', beam)
+
+  // Cracks in the floor.
+  for (const [x, z, w, a] of [
+    [-3, 6, 5, 0.4],
+    [-1.2, 7.8, 2.6, -0.7],
+    [4, -4, 4, -0.3],
+    [-5.5, -6.5, 3.2, 1.1],
+  ]) {
+    parts.add('crack', floorPlane(w, 0.05, 0, 0.012, 0).rotateY(a).translate(x, 0, z))
+  }
+
+  // Two track lights along the ceiling, aimed at the board.
   for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
 
-  // A muted runner towards the frame, and two benches on it.
-  parts.add('inlay', floorPlane(7.4, D - 4.4, 0, 0.02, 0.6))
-  parts.add('accent', floorPlane(6.2, D - 5.6, 0, 0.05, 0.6))
+  // Two benches facing the board.
   for (const z of [-2.5, 2.5]) {
     parts.add('woodDark', box(4.2, 0.1, 0.9, 0, 0.42, z))
     parts.add('mount', box(0.16, 0.42, 0.7, -1.7, 0, z), box(0.16, 0.42, 0.7, 1.7, 0, z))
