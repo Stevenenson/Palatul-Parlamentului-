@@ -133,7 +133,7 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
       {/* Cititorul de ecran anunță filmarea nouă cu titlu și descriere, nu doar numărul ei. */}
       <div aria-live="polite">
         <h3>{recording.title}</h3>
-        <p className="recording__who">{recording.who}</p>
+        {recording.who && <p className="recording__who">{recording.who}</p>}
         {recording.text && <p className="recording__text">{recording.text}</p>}
         {recording.source && (
           <a className="link recording__source" href={recording.source.url} target="_blank" rel="noreferrer">

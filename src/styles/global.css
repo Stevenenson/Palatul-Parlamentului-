@@ -2425,3 +2425,105 @@ h2 {
 :root[data-archive] .topbar__nav a[aria-current='page'] {
   background: rgb(255 255 255 / 0.1);
 }
+
+/*
+ * The demolitions board, bare: the room's panel and card step aside so the photos fill the screen. They stay in the
+ * page (hidden), for the section's name and the full-size photo's dialog, which is shown from inside the card.
+ */
+.room--bare .panel,
+.room--bare .recording {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.room--bare .recording dialog {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* The buttons over the demolitions board, placed by the scene: ← → on the photo's red pins, or numbered discs. */
+.boardnav {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.boardnav__step,
+.boardnav__disc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  background: var(--archive-red);
+  color: #fff;
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.75);
+  visibility: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: transform;
+  transition:
+    background-color var(--t-1) var(--ease),
+    scale var(--t-1) var(--ease);
+}
+
+.boardnav__step {
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  font-family: var(--font-text);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.boardnav__disc {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.boardnav [hidden] {
+  display: none;
+}
+
+.boardnav__step:hover,
+.boardnav__disc:hover {
+  background: #d0352b;
+  scale: 1.08;
+}
+
+.boardnav__step:active,
+.boardnav__disc:active {
+  scale: 0.96;
+}
+
+.boardnav__step:focus-visible,
+.boardnav__disc:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .boardnav__step {
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boardnav__step,
+  .boardnav__disc {
+    transition: none;
+  }
+}

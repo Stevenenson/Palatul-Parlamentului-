@@ -42,8 +42,8 @@ export type DemolitionPhoto = {
   board: { x: number; y: number; width: number; tilt: number }
 }
 
-/** Until the user sends years, places and sources, the titles only describe what each photo shows. */
-const PENDING = 'Source to be added'
+/** No source line yet: the user chose to show none until the sources arrive (the titles only describe the photos). */
+const PENDING = ''
 
 export const DEMOLITION_PHOTOS: DemolitionPhoto[] = [
   {
@@ -100,7 +100,7 @@ export function demolitionRecordings(): Recording[] {
     id: `demolarile-${i + 1}`,
     title: photo.year ? `${photo.title}, ${photo.year}` : photo.title,
     who: photo.credit,
-    text: 'Described from the photo; its year and place will be added with its source.',
+    text: '',
     media: { kind: 'image', src: `${MEDIA}demolitions/${photo.file}` },
     demo: false,
     source: photo.source,

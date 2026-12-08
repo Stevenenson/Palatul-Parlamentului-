@@ -6,6 +6,7 @@ import { useTour } from '../state/tour'
 import { stopLink } from './links'
 import { HISTORY_URL } from './pages'
 import { PhotoStrip } from './PhotoStrip'
+import { BoardNav } from './BoardNav'
 import { RecordingCard } from './RecordingCard'
 
 /** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
@@ -14,11 +15,15 @@ const HALL_COUNT = ROOMS.filter((room) => !room.virtual).length
 export function RoomSection({ room, index }: { room: RoomSpec; index: number }) {
   const titleId = `${room.id}-titlu`
   const place = room.virtual ? 'room' : 'hall'
+  // The demolitions board, with the 3D scene running: only the photos and the buttons on the board's discs. The panel
+  // and the card step aside (they stay for screen readers' names and the full-size photo, and come back without WebGL).
+  const failed = useTour((s) => s.scene === 'failed')
+  const bare = room.hologram.kind === 'board' && !failed
 
   return (
     <section
       id={room.id}
-      className={room.virtual ? 'stop room room--archive' : 'stop room'}
+      className={`stop room${room.virtual ? ' room--archive' : ''}${bare ? ' room--bare' : ''}`}
       aria-labelledby={titleId}
       style={{ '--accent': room.accent } as CSSProperties}
     >
@@ -100,6 +105,7 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
         </article>
         <RecordingCard room={room} index={index} />
       </div>
+      {bare && <BoardNav room={room} index={index} />}
     </section>
   )
 }

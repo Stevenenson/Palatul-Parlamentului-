@@ -435,7 +435,7 @@ export function drawPrint(photo: DemolitionPhoto, image: HTMLImageElement | null
   ctx.fillText(photo.year ? `${photo.title}, ${photo.year}` : photo.title, b, b + photoH + 28, inner)
   ctx.font = `400 15px ${FONT_MONO}`
   ctx.fillStyle = 'rgba(37,33,27,0.7)'
-  ctx.fillText(photo.credit, b, b + photoH + 50, inner)
+  if (photo.credit) ctx.fillText(photo.credit, b, b + photoH + 50, inner)
   pin(ctx, w / 2, 7)
   return { canvas, margin }
 }
@@ -608,4 +608,25 @@ export function mapInScene(room: Parameters<typeof printInScene>[1]) {
     y: fy + hy + (BOARD.height - MAP.y - MAP.h / 2) * scale,
     z: fz + hz + 0.1,
   }
+}
+
+/**
+ * Places on the board, in the scene, for the buttons over it (`ui/BoardNav.tsx`): for each print, the red pins where
+ * the string ties onto its left and right edges (as `path` draws them; the first print's left and the last print's
+ * right get a button too, to and from the whole board), and its numbered disc on the top-left corner.
+ */
+export function boardSpots(photos: DemolitionPhoto[], room: Parameters<typeof printInScene>[1]) {
+  const scale = room.hologram.width / BOARD.width
+  const [fx, fy, fz] = room.floor
+  const [hx, hy, hz] = room.hologram.at
+  const toScene = (x: number, y: number) => ({
+    x: fx + hx + (x - BOARD.width / 2) * scale,
+    y: fy + hy + (BOARD.height - y) * scale,
+    z: fz + hz + 0.16,
+  })
+  return photos.map(printOf).map((p) => ({
+    left: toScene(p.x + 6, p.y + p.h * 0.5),
+    right: toScene(p.x + p.w - 6, p.y + p.h * 0.5),
+    disc: toScene(p.x + 4, p.y + 2),
+  }))
 }

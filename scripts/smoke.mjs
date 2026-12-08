@@ -163,32 +163,41 @@ try {
   await check('the demolitions room shows photos, one at a time and full size', async () => {
     const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
     expect((await text('#demolarile .panel__index')) === 'The archive · file 1 of 1', 'the panel does not say it is in the archive')
-    // Arriving goes straight to photo 1; the whole board is one step back.
+    // Arriving goes straight to photo 1. The room shows only the board: the panel and the card step aside, and the
+    // way on is the ← → buttons on the photo's red pins.
     expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the room does not open on photo 1')
-    await page.click('#demolarile .round[aria-label="Previous photo"]')
-    expect((await text('#demolarile .recording__count')) === 'The board', 'Previous does not show the whole board')
-    expect((await page.locator('#demolarile .icon-btn[aria-label="Open the photo full size"]').count()) === 0, 'the board has a full size')
-    await page.click('#demolarile .round[aria-label="Next photo"]')
-    expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the card does not count photos')
+    expect(!(await page.locator('#demolarile .panel').isVisible()), 'the room panel is still on screen')
+    expect(!(await page.locator('#demolarile .recording__top').isVisible()), 'the card is still on screen')
+    const back = page.locator('#demolarile .boardnav__step').first()
+    const next = page.locator('#demolarile .boardnav__step').nth(1)
+    await next.waitFor({ state: 'visible', timeout: 8000 })
+    expect((await next.getAttribute('aria-label')) === 'Next photo: Lorries and rubble on a dirt road', 'the → button is wrong')
+    await next.click()
+    expect((await text('#demolarile .recording__count')) === 'Photo 2 of 4', '→ did not change the photo')
     // The halls keep their wording, also Cuza, whose test slides are images.
     expect((await text('#sala-alexandru-ioan-cuza .recording__count')) === 'Video 1 of 3', 'Cuza counts photos')
-    await page.click('#demolarile .round[aria-label="Next photo"]')
-    expect((await text('#demolarile .recording__count')) === 'Photo 2 of 4', 'Next photo did not change the photo')
     // The camera follows the string: close on the print, not on the whole board.
     const close = await page
       .waitForFunction(() => window.__tour.live.boardFocus > 0.99, null, { timeout: 8000 })
       .then(() => true)
       .catch(() => false)
     expect(close, 'the camera did not come close to the photo')
-    await page.click('#demolarile .icon-btn[aria-label="Open the photo full size"]')
-    await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
-    await page.click('#demolarile dialog[open] .btn')
-    expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
+    await back.click()
+    await back.click()
+    expect((await text('#demolarile .recording__count')) === 'The board', '← from photo 1 does not show the whole board')
+    expect((await page.locator('#demolarile .icon-btn[aria-label="Open the photo full size"]').count()) === 0, 'the board has a full size')
+    // Without the room's labels, the photos carry no "Source to be added" line.
+    expect(!(await page.evaluate(() => document.body.textContent.includes('Source to be added'))), 'a pending source is shown')
   })
 
-  await check('on the whole board, a click on a photo goes to it, a second click opens it full size', async () => {
-    await page.click('#demolarile .dot--overview')
+  await check('on the whole board, the discs and a click on a photo lead to it; a second click opens it full size', async () => {
     await page.waitForFunction(() => window.__tour.live.boardFocus === 0 && window.__tour.printOnScreen, null, { timeout: 8000 })
+    await page.waitForTimeout(1500)
+    await page.locator('#demolarile .boardnav__disc').nth(3).click()
+    const four = await page.evaluate(() => document.querySelector('#demolarile .recording__count').textContent.trim())
+    expect(four === 'Photo 4 of 4', `disc 4 showed ${four}`)
+    await page.locator('#demolarile .boardnav__step').nth(1).click()
+    await page.waitForFunction(() => window.__tour.live.boardFocus === 0, null, { timeout: 8000 })
     await page.waitForTimeout(1500)
     const at = () => page.evaluate(() => window.__tour.printOnScreen(2))
     const first = await at()
@@ -200,6 +209,7 @@ try {
     await page.mouse.click(second.x, second.y)
     await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
     await page.click('#demolarile dialog[open] .btn')
+    expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
   })
 
   await check('the demolitions room has its investigation board drawn on the end wall', async () => {

@@ -146,11 +146,13 @@ export function framingAt(t: number, width: number, out: { cx: number; cy: numbe
   const inside = MathUtils.smoothstep(t - PALACE_STOP, 0.15, 0.85)
   // În oraș, palatul stă ceva mai jos: deasupra lui rămâne loc pentru titlu.
   const city = cityAt(t)
+  // The archive's board room has no panel or card on screen: the view is centred again.
+  const open = archiveAt(t)
   if (width > NARROW_WIDTH) {
-    out.cx = MathUtils.lerp(0.5, 0.64, inside)
+    out.cx = MathUtils.lerp(MathUtils.lerp(0.5, 0.64, inside), 0.5, open)
     out.cy = MathUtils.lerp(0.52, 0.5, inside) + 0.08 * city
     return
   }
   out.cx = 0.5
-  out.cy = MathUtils.lerp(0.5, 0.3, inside) + 0.04 * city
+  out.cy = MathUtils.lerp(MathUtils.lerp(0.5, 0.3, inside), 0.5, open) + 0.04 * city
 }

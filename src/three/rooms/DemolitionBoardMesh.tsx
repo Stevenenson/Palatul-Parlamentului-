@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
-import { CanvasTexture, type Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, MathUtils, type Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { DEMOLITION_PHOTOS } from '../../content/demolitions'
 import { STOP_LIST } from '../../content/stops'
 import type { RoomSpec } from '../../content/rooms'
 import { loadPastData } from '../../state/cityData'
 import { live, useTour, wrapIndex } from '../../state/tour'
 import { NARROW_WIDTH } from '../poses'
-import { BOARD, createDemolitionBoard, printInScene } from './demolitionBoard'
+import { boardButtons } from '../../state/boardNav'
+import { BOARD, boardSpots, createDemolitionBoard, printInScene } from './demolitionBoard'
 
 const MEDIA = `${import.meta.env.BASE_URL}media/demolitions/`
 
@@ -128,6 +129,35 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
   // For the tests: where print `n` is on the screen, to click it.
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
+
+  // The buttons over the board (`ui/BoardNav.tsx`) follow their places on the screen, only in this room: ← → on the
+  // pins of the photo in view, or on the whole board the numbered discs.
+  const spots = useMemo(() => boardSpots(DEMOLITION_PHOTOS, room), [room])
+  const projected = useMemo(() => new Vector3(), [])
+  useFrame(() => {
+    const show = live.archive > 0.98 && STOP_LIST[useTour.getState().stop]?.room === room && Boolean(built)
+    const count = room.recordings.length
+    const slide = count ? wrapIndex(Math.round(useTour.getState().recording[index]), count) : 0
+    const place = (button: HTMLElement | null, spot: { x: number; y: number; z: number } | undefined) => {
+      if (!button) return
+      let visible = show && Boolean(spot)
+      if (visible && spot) {
+        projected.set(spot.x, spot.y, spot.z).project(camera)
+        // Kept on the screen, clear of the top bar, so the way on is always in reach.
+        const x = MathUtils.clamp((projected.x * 0.5 + 0.5) * size.width, 34, size.width - 34)
+        const y = MathUtils.clamp((-projected.y * 0.5 + 0.5) * size.height, 100, size.height - 34)
+        button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+        visible = projected.z < 1
+      }
+      const state = visible ? 'visible' : 'hidden'
+      if (button.style.visibility !== state) button.style.visibility = state
+    }
+    const photo = spots[slide - 1]
+    place(boardButtons.back, photo?.left)
+    place(boardButtons.next, photo?.right)
+    spots.forEach((spot, i) => place(boardButtons.discs[i], slide === 0 ? spot.disc : undefined))
+  })
+
   useEffect(() => {
     const tour = (window as unknown as { __tour?: Record<string, unknown> }).__tour
     if (!tour) return undefined

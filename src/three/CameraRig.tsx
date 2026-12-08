@@ -46,9 +46,10 @@ const FAR = 4200
 /** How long the camera takes to come from the whole board to a print, and back, in seconds. */
 const BOARD_SECONDS = 1.1
 /** How much of the free screen a print fills: of the height and width on wide screens, above the card on phones. */
-const BOARD_FILL = { wide: { h: 0.56, w: 0.54, lift: 0.1 }, narrow: { h: 0.46, w: 0.94, lift: 0 } }
-/** The whole board keeps clear of the panel and the card. */
-const WHOLE_FILL = { wide: { h: 0.56, w: 0.52, lift: 0.09 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
+// `lift` below 0 sets the print a little lower, under the top bar. Wide screens keep room at the sides for ← →.
+const BOARD_FILL = { wide: { h: 0.76, w: 0.8, lift: -0.035 }, narrow: { h: 0.62, w: 0.9, lift: -0.03 } }
+/** The whole board, with no panel or card in the way (the room shows only the board and its buttons). */
+const WHOLE_FILL = { wide: { h: 0.8, w: 0.9, lift: -0.03 }, narrow: { h: 0.5, w: 0.94, lift: 0 } }
 
 /** The demolitions room's board, and where its prints are in the scene (for the camera to follow the string). */
 const BOARD_ROOM = ROOMS.findIndex((room) => room.hologram.kind === 'board')
