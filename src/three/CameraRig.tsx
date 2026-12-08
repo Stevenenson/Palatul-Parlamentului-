@@ -63,12 +63,16 @@ const WHOLE_BOARD = (() => {
   const room = ROOMS[BOARD_ROOM]
   const w = room.hologram.width + 0.4
   const h = (room.hologram.width * BOARD.height) / BOARD.width + 0.4
+  const z = room.floor[2] + room.hologram.at[2] + 0.1
   return {
     x: room.floor[0] + room.hologram.at[0],
     y: room.floor[1] + room.hologram.at[1] + h / 2 - 0.2,
-    z: room.floor[2] + room.hologram.at[2] + 0.1,
+    z,
     w,
     h,
+    /** Seen from the back of the room, at eye height, so the benches and the floor come into view. */
+    distance: Math.min(22, room.floor[2] + room.size[2] / 2 - 1.2 - z),
+    eye: room.floor[1] + 3.6,
   }
 })()
 
@@ -87,6 +91,11 @@ function boardPose(n: number, fov: number, aspect: number, narrow: boolean, out:
   out.target.set(print.x, print.y - below, print.z)
   out.position.set(print.x, print.y - below, print.z + distance)
   out.fov = fov
+  // The whole board: from further back and lower, looking slightly down, with a bench in the foreground.
+  if (n < 0 && WHOLE_BOARD && distance < WHOLE_BOARD.distance) {
+    out.position.set(WHOLE_BOARD.x, WHOLE_BOARD.eye, WHOLE_BOARD.z + WHOLE_BOARD.distance)
+    out.target.set(WHOLE_BOARD.x, WHOLE_BOARD.y - 1.1, WHOLE_BOARD.z)
+  }
 }
 const FAR_CITY = 9000
 /** How long the camera takes to reach a church, and to come back, in seconds. */

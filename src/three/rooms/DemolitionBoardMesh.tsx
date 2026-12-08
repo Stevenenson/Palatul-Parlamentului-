@@ -144,9 +144,18 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
       if (visible && spot) {
         projected.set(spot.x, spot.y, spot.z).project(camera)
         // Kept on the screen, clear of the top bar, so the way on is always in reach.
-        const x = MathUtils.clamp((projected.x * 0.5 + 0.5) * size.width, 34, size.width - 34)
-        const y = MathUtils.clamp((-projected.y * 0.5 + 0.5) * size.height, 100, size.height - 34)
-        button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+        const x = Math.round(MathUtils.clamp((projected.x * 0.5 + 0.5) * size.width, 34, size.width - 34))
+        const y = Math.round(MathUtils.clamp((-projected.y * 0.5 + 0.5) * size.height, 100, size.height - 34))
+        // Moved only by whole pixels and only when its place changes. Under the pointer it holds still through small
+        // shifts (Safari shows even a fraction of a pixel as a twitch); it follows when the camera really moves.
+        const dx = Math.abs(x - Number(button.dataset.x ?? -999))
+        const dy = Math.abs(y - Number(button.dataset.y ?? -999))
+        const still = button.dataset.held !== undefined && dx < 6 && dy < 6
+        if (!still && (dx >= 1 || dy >= 1)) {
+          button.dataset.x = String(x)
+          button.dataset.y = String(y)
+          button.style.transform = `translate3d(${x}px, ${y}px, 0)`
+        }
         visible = projected.z < 1
       }
       const state = visible ? 'visible' : 'hidden'

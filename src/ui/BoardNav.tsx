@@ -9,6 +9,12 @@ import { useTour, wrapIndex } from '../state/tour'
  * the whole board: a button on each photo's numbered disc. The scene places them (`DemolitionBoardMesh`); the
  * keyboard's ← → do the same.
  */
+/** Marks a button as under the pointer, so the scene stops moving it (`DemolitionBoardMesh`). */
+const hold = {
+  onPointerEnter: (event: { currentTarget: HTMLElement }) => void (event.currentTarget.dataset.held = ''),
+  onPointerLeave: (event: { currentTarget: HTMLElement }) => void delete event.currentTarget.dataset.held,
+}
+
 export function BoardNav({ room, index }: { room: RoomSpec; index: number }) {
   const position = useTour((s) => s.recording[index])
   const count = room.recordings.length
@@ -23,6 +29,7 @@ export function BoardNav({ room, index }: { room: RoomSpec; index: number }) {
     <nav className="boardnav" aria-label="Photos on the board">
       <button
         type="button"
+        {...hold}
         ref={(el) => void (boardButtons.back = el)}
         className="boardnav__step"
         aria-label={back}
@@ -34,6 +41,7 @@ export function BoardNav({ room, index }: { room: RoomSpec; index: number }) {
       </button>
       <button
         type="button"
+        {...hold}
         ref={(el) => void (boardButtons.next = el)}
         className="boardnav__step"
         aria-label={next}
@@ -47,6 +55,7 @@ export function BoardNav({ room, index }: { room: RoomSpec; index: number }) {
         <button
           key={i}
           type="button"
+          {...hold}
           ref={(el) => void (boardButtons.discs[i] = el)}
           className="boardnav__disc"
           aria-label={`Photo ${i + 1}: ${title(i + 1)}`}

@@ -2466,10 +2466,7 @@ h2 {
   visibility: hidden;
   pointer-events: auto;
   cursor: pointer;
-  will-change: transform;
-  transition:
-    background-color var(--t-1) var(--ease),
-    scale var(--t-1) var(--ease);
+  transition: background-color var(--t-1) var(--ease);
 }
 
 .boardnav__step {
@@ -2496,15 +2493,15 @@ h2 {
   display: none;
 }
 
+/* Hover changes only the colour: growing the button under the pointer read as a twitch. */
 .boardnav__step:hover,
 .boardnav__disc:hover {
-  background: #d0352b;
-  scale: 1.08;
+  background: #d63a2f;
 }
 
 .boardnav__step:active,
 .boardnav__disc:active {
-  scale: 0.96;
+  background: #8f1d16;
 }
 
 .boardnav__step:focus-visible,
