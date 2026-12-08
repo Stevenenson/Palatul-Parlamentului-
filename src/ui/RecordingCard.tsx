@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { RoomSpec } from '../content/rooms'
 import { recordingVideos } from '../state/media'
 import { swipeCancel, swipeEnd, swipeMove, swipeStart } from '../state/swipe'
@@ -66,6 +66,15 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
     }
     set({ paused: !paused })
   }
+
+  // A click on the print already in focus asks for it full size (`DemolitionBoardMesh`).
+  const fullRequest = useTour((s) => s.fullRequest)
+  useEffect(() => {
+    if (!fullRequest || fullRequest !== recording.id) return
+    set({ fullRequest: null })
+    setOpen(true)
+    dialog.current?.showModal()
+  }, [fullRequest, recording.id, set])
 
   // Filmarea mare, cu comenzile browserului: pauză, derulare, ecran complet, acces pentru cititoare de ecran.
   const openLarge = () => {

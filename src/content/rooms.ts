@@ -261,7 +261,7 @@ export const ROOMS: RoomSpec[] = [
     slides: 'photos',
     virtual: true,
     chapter: 'capitol-demolarile',
-    camera: { eye: [1.3, 5, 5.2], look: [1.3, 5.1, -12.5], fov: 46, phone: { eye: [0, 4.6, 5.6], look: [0, 5.5, -12.5] } },
+    camera: { eye: [1.3, 5, 1.5], look: [1.3, 5.1, -12.5], fov: 46, phone: { eye: [0, 4.6, 2.5], look: [0, 5.5, -12.5] } },
     hologram: { kind: 'board', at: [0, 1.5, -12.42], yaw: 0, width: 20 },
     recordings: demolitionRecordings(),
     photos: [],

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
-import { CanvasTexture, type Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three'
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
+import { CanvasTexture, type Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { DEMOLITION_PHOTOS } from '../../content/demolitions'
+import { STOP_LIST } from '../../content/stops'
 import type { RoomSpec } from '../../content/rooms'
 import { loadPastData } from '../../state/cityData'
 import { live, useTour, wrapIndex } from '../../state/tour'
@@ -19,8 +20,9 @@ type Built = { board: CanvasTexture; path: CanvasTexture; prints: { texture: Can
  */
 export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: number }) {
   const [built, setBuilt] = useState<Built | null>(null)
-  const boardMaterial = useMemo(() => new MeshBasicMaterial({ color: '#1d1f22', toneMapped: false }), [])
-  const outline = useMemo(() => new MeshBasicMaterial({ color: '#c0281f', toneMapped: false }), [])
+  // Lit materials: the room is dark and the board shows where the spotlights fall (`ArchiveLights`).
+  const boardMaterial = useMemo(() => new MeshStandardMaterial({ color: '#1d1f22', roughness: 0.95 }), [])
+  const outline = useMemo(() => new MeshStandardMaterial({ color: '#c0281f', roughness: 0.8 }), [])
   const outlineMesh = useRef<Mesh>(null)
 
   useEffect(() => {
@@ -65,12 +67,12 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
   const printMaterials = useMemo(
     () =>
       built?.prints.map(
-        (print) => new MeshBasicMaterial({ map: print.texture, transparent: true, toneMapped: false, color: '#ece8e0' }),
+        (print) => new MeshStandardMaterial({ map: print.texture, transparent: true, roughness: 0.9, color: '#ffffff' }),
       ) ?? [],
     [built],
   )
   const pathMaterial = useMemo(
-    () => (built ? new MeshBasicMaterial({ map: built.path, transparent: true, depthWrite: false, toneMapped: false, color: '#ece8e0' }) : null),
+    () => (built ? new MeshStandardMaterial({ map: built.path, transparent: true, depthWrite: false, roughness: 0.9 }) : null),
     [built],
   )
   useEffect(() => () => printMaterials.forEach((material) => material.dispose()), [printMaterials])
@@ -78,7 +80,7 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
 
   useEffect(() => {
     boardMaterial.map = built?.board ?? null
-    boardMaterial.color.set(built ? '#e4e0d8' : '#1d1f22')
+    boardMaterial.color.set(built ? '#ffffff' : '#1d1f22')
     boardMaterial.needsUpdate = true
     if (live.debug && built) {
       const tour = (window as unknown as { __tour?: Record<string, unknown> }).__tour
@@ -95,6 +97,34 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
   )
 
   const places = useMemo(() => DEMOLITION_PHOTOS.map((photo) => printInScene(photo, room)), [room])
+
+  // A click on a print: another print → the camera follows the string to it; the print in focus → full size.
+  const here = () => {
+    const { stop, settled, flying } = useTour.getState()
+    return settled && !flying && STOP_LIST[stop]?.room === room
+  }
+  const clickPrint = (event: ThreeEvent<MouseEvent>, i: number) => {
+    // A drag (a swipe or a look around) is not a click.
+    if (event.delta > 6 || !here()) return
+    event.stopPropagation()
+    const { recording, showRecording, set } = useTour.getState()
+    const slide = i + 1
+    if (wrapIndex(Math.round(recording[index]), room.recordings.length) === slide) set({ fullRequest: room.recordings[slide].id })
+    else showRecording(index, slide)
+  }
+  useEffect(() => () => void (document.body.style.cursor = ''), [])
+
+  // For the tests: where print `n` is on the screen, to click it.
+  const camera = useThree((state) => state.camera)
+  const size = useThree((state) => state.size)
+  useEffect(() => {
+    const tour = (window as unknown as { __tour?: Record<string, unknown> }).__tour
+    if (!tour) return
+    tour.printOnScreen = (n: number) => {
+      const p = new Vector3(places[n].x, places[n].y, places[n].z).project(camera)
+      return { x: ((p.x + 1) / 2) * size.width, y: ((1 - p.y) / 2) * size.height }
+    }
+  }, [camera, size, places])
 
   useFrame(() => {
     const mesh = outlineMesh.current
@@ -141,6 +171,9 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
               rotation={[0, 0, -place.tilt]}
               material={printMaterials[i]}
               renderOrder={1}
+              onClick={(event) => clickPrint(event, i)}
+              onPointerOver={() => here() && (document.body.style.cursor = 'pointer')}
+              onPointerOut={() => (document.body.style.cursor = '')}
             >
               <planeGeometry args={[place.w + margin, place.h + margin]} />
             </mesh>

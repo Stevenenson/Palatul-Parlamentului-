@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { ROOMS } from '../content/rooms'
-import { TODAY_STOP } from '../content/stops'
+import { STOP_LIST, TODAY_STOP } from '../content/stops'
 
 /**
  * Valori care se schimbă la fiecare cadru. Stau în afara React ca să nu
@@ -73,6 +73,8 @@ type TourState = {
   hoverRoom: number | null
   /** Sala a cărei vedere reală 360° e deschisă (indice în `ROOMS`), altfel `null`. */
   real: number | null
+  /** A photo (recording id) to open full size: set by a click on the print already in focus, read by its card. */
+  fullRequest: string | null
   /** The red plan of what was built, laid over the old neighbourhood (the button in the time journey). */
   built: boolean
   /** "Moved churches" on today's city: their labels and highlights are shown. */
@@ -97,11 +99,13 @@ export const useTour = create<TourStore>((set) => ({
   settled: true,
   flying: false,
   hasOrbited: false,
-  recording: ROOMS.map(() => 0),
+  // A room that opens on an overview (the demolitions board) starts on the slide after it: photo 1.
+  recording: ROOMS.map((room) => (room.recordings[0]?.overview ? 1 : 0)),
   muted: true,
   paused: false,
   hoverRoom: null,
   real: null,
+  fullRequest: null,
   built: false,
   churches: false,
   church: null,
@@ -123,3 +127,13 @@ export const useTour = create<TourStore>((set) => ({
       return { paused: false, recording: state.recording.map((p, i) => (i === room ? p + delta : p)) }
     }),
 }))
+
+// Arriving in a room that has an overview (the demolitions board) goes straight to its first photo; coming back
+// keeps the photo you were on.
+useTour.subscribe((state, previous) => {
+  if (state.stop === previous.stop) return
+  const room = STOP_LIST[state.stop]?.room
+  if (!room?.recordings[0]?.overview) return
+  const index = ROOMS.indexOf(room)
+  if (wrapIndex(state.recording[index], room.recordings.length) === 0) state.showRecording(index, 1)
+})

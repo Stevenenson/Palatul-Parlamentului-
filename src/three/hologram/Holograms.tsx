@@ -17,6 +17,7 @@ import { ROOMS, type Recording, type RoomSpec } from '../../content/rooms'
 import { stopOfRoom } from '../../content/stops'
 import { pauseAllRecordings, recordingVideos } from '../../state/media'
 import { live, useTour, wrapIndex } from '../../state/tour'
+import { ArchiveLights } from '../rooms/ArchiveLights'
 import { DemolitionBoardMesh } from '../rooms/DemolitionBoardMesh'
 import { containFit, createHaloMaterial, createHologramMaterial, createMotes } from './hologramMaterial'
 
@@ -270,7 +271,10 @@ export function Holograms() {
     <>
       {ROOMS.map((room, index) =>
         room.hologram.kind === 'board' ? (
-          <DemolitionBoardMesh key={room.id} room={room} index={index} />
+          <group key={room.id}>
+            <DemolitionBoardMesh room={room} index={index} />
+            <ArchiveLights room={room} index={index} />
+          </group>
         ) : (
           <Hologram key={room.id} room={room} index={index} />
         ),

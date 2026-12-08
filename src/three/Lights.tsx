@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { type AmbientLight, type DirectionalLight, MathUtils } from 'three'
+import { type AmbientLight, type DirectionalLight, type HemisphereLight, MathUtils } from 'three'
 import { live } from '../state/tour'
 import { PALACE } from './palace/massing'
 
@@ -29,6 +29,7 @@ export const AO_ENABLED = new URLSearchParams(window.location.search).get('ao') 
 export function Lights() {
   const sun = useRef<DirectionalLight>(null)
   const fill = useRef<AmbientLight>(null)
+  const sky = useRef<HemisphereLight>(null)
   const gl = useThree((state) => state.gl)
   const warmup = useRef(0)
 
@@ -46,17 +47,20 @@ export function Lights() {
       gl.shadowMap.needsUpdate = true
     }
     const inside = 1 - live.solid
+    // The archive (the demolitions) is kept dark: its lamps light the board (`ArchiveLights`).
+    const dark = MathUtils.lerp(1, 0.07, live.archive)
+    if (sky.current) sky.current.intensity = 1.62 * dark
     if (sun.current) {
       sun.current.shadow.intensity = MathUtils.smoothstep(live.solid, 0.3, 0.95)
       // În săli nu există umbre de la soare, deci lumina devine mai difuză ca pereții să nu rămână gri.
-      sun.current.intensity = MathUtils.lerp(3.0, 1.0, inside)
+      sun.current.intensity = MathUtils.lerp(3.0, 1.0, inside) * dark
     }
-    if (fill.current) fill.current.intensity = 1.05 * inside
+    if (fill.current) fill.current.intensity = 1.05 * inside * dark
   })
 
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#dbd6cc', 1.62]} />
+      <hemisphereLight ref={sky} args={['#ffffff', '#dbd6cc', 1.62]} />
       <ambientLight ref={fill} intensity={0} />
       <directionalLight
         ref={sun}

@@ -470,8 +470,7 @@ function archive(parts: Parts, room: RoomSpec) {
     parts.add('crack', floorPlane(w, 0.05, 0, 0.012, 0).rotateY(a).translate(x, 0, z))
   }
 
-  // Two track lights along the ceiling, aimed at the board.
-  for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
+  // No glowing strips: the room is dark, lit only by the lamps aimed at the board (`ArchiveLights`).
 
   // Two benches facing the board.
   for (const z of [-2.5, 2.5]) {

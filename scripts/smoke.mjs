@@ -163,7 +163,10 @@ try {
   await check('the demolitions room shows photos, one at a time and full size', async () => {
     const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
     expect((await text('#demolarile .panel__index')) === 'The archive · file 1 of 1', 'the panel does not say it is in the archive')
-    expect((await text('#demolarile .recording__count')) === 'The board', 'the room does not open on the whole board')
+    // Arriving goes straight to photo 1; the whole board is one step back.
+    expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the room does not open on photo 1')
+    await page.click('#demolarile .round[aria-label="Previous photo"]')
+    expect((await text('#demolarile .recording__count')) === 'The board', 'Previous does not show the whole board')
     expect((await page.locator('#demolarile .icon-btn[aria-label="Open the photo full size"]').count()) === 0, 'the board has a full size')
     await page.click('#demolarile .round[aria-label="Next photo"]')
     expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the card does not count photos')
@@ -181,6 +184,22 @@ try {
     await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
     await page.click('#demolarile dialog[open] .btn')
     expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
+  })
+
+  await check('on the whole board, a click on a photo goes to it, a second click opens it full size', async () => {
+    await page.click('#demolarile .dot--overview')
+    await page.waitForFunction(() => window.__tour.live.boardFocus === 0 && window.__tour.printOnScreen, null, { timeout: 8000 })
+    await page.waitForTimeout(1500)
+    const at = () => page.evaluate(() => window.__tour.printOnScreen(2))
+    const first = await at()
+    await page.mouse.click(first.x, first.y)
+    const count = await page.evaluate(() => document.querySelector('#demolarile .recording__count').textContent.trim())
+    expect(count === 'Photo 3 of 4', `the click showed ${count}`)
+    await page.waitForFunction(() => window.__tour.live.boardFocus > 0.99, null, { timeout: 8000 })
+    const second = await at()
+    await page.mouse.click(second.x, second.y)
+    await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
+    await page.click('#demolarile dialog[open] .btn')
   })
 
   await check('the demolitions room has its investigation board drawn on the end wall', async () => {

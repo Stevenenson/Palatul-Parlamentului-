@@ -30,7 +30,7 @@ import { PALACE } from './palace/massing'
 import { PAPER } from './Lights'
 
 /** The archive's grey: the warm paper of the tour drains to it as the camera reaches the demolitions. */
-const ARCHIVE_GREY = new Color('#d6d7d6')
+const ARCHIVE_GREY = new Color('#25262a')
 const PAPER_COLOR = new Color(PAPER)
 
 const FLIGHT_SECONDS = 2.2
@@ -46,7 +46,9 @@ const FAR = 4200
 /** How long the camera takes to come from the whole board to a print, and back, in seconds. */
 const BOARD_SECONDS = 1.1
 /** How much of the free screen a print fills: of the height and width on wide screens, above the card on phones. */
-const BOARD_FILL = { wide: { h: 0.56, w: 0.52, lift: 0.09 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
+const BOARD_FILL = { wide: { h: 0.6, w: 0.56, lift: 0.06 }, narrow: { h: 0.46, w: 0.94, lift: 0 } }
+/** The whole board keeps clear of the panel and the card. */
+const WHOLE_FILL = { wide: { h: 0.56, w: 0.52, lift: 0.09 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
 
 /** The demolitions room's board, and where its prints are in the scene (for the camera to follow the string). */
 const BOARD_ROOM = ROOMS.findIndex((room) => room.hologram.kind === 'board')
@@ -72,7 +74,8 @@ const WHOLE_BOARD = (() => {
  */
 function boardPose(n: number, fov: number, aspect: number, narrow: boolean, out: Pose) {
   const print = n < 0 && WHOLE_BOARD ? WHOLE_BOARD : BOARD_PRINTS[n]
-  const fill = narrow ? BOARD_FILL.narrow : BOARD_FILL.wide
+  const fills = n < 0 ? WHOLE_FILL : BOARD_FILL
+  const fill = narrow ? fills.narrow : fills.wide
   const tan = Math.tan(MathUtils.degToRad(fovForAspect(fov, aspect)) / 2)
   const distance = Math.max(print.h / fill.h, print.w / (fill.w * aspect)) / (2 * tan)
   // Aim a little below the print on wide screens, so it sits higher, clear of the card in the lower right.
