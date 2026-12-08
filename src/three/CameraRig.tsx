@@ -36,7 +36,7 @@ const ARCHIVE_GREY = new Color('#c9cac8')
 const ARCHIVE_DARK = new Color('#25262a')
 const PAPER_COLOR = new Color(PAPER)
 
-const FLIGHT_SECONDS = 2.2
+const FLIGHT_SECONDS = 2.6
 const DRAG_YAW = 0.0052
 const DRAG_PITCH = 0.0034
 const KEY_YAW = 0.14
@@ -342,6 +342,7 @@ export function CameraRig() {
     const tour = (window as unknown as { __tour?: Record<string, unknown> }).__tour
     if (!tour) return
     tour.cameraX = () => camera.position.x
+    tour.camera = () => [camera.position.x, camera.position.y, camera.position.z]
     tour.cameraDistance = () => camera.position.distanceTo(rig.current.pose.target)
   }, [camera])
 
@@ -396,7 +397,8 @@ export function CameraRig() {
         useTour.getState().set({ flying: false })
       }
     } else {
-      live.t = instant ? live.tTarget : MathUtils.damp(live.t, live.tTarget, 6, dt)
+      // Follows the scroll with a little lag, so wheel steps and trackpad flicks blend into one glide.
+      live.t = instant ? live.tTarget : MathUtils.damp(live.t, live.tTarget, 4.5, dt)
       if (Math.abs(live.t - live.tTarget) < 1e-4) live.t = live.tTarget
       poseAt(live.t, r.pose)
       live.solid = solidAt(live.t)

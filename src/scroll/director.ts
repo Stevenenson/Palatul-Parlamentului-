@@ -101,7 +101,8 @@ function armSettle() {
   idleTimer = window.setTimeout(settle, IDLE_MS)
 }
 
-const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+// Gentle at both ends without a steep middle: the camera path adds its own easing on top (`blendPose`).
+const easeInOut = (x: number) => (1 - Math.cos(Math.PI * x)) / 2
 
 function tweenScroll(to: number, duration: number, stop: number | null = null) {
   cancelTween()
@@ -145,7 +146,9 @@ function settle() {
   const commit = Math.min(span * COMMIT_RATIO, COMMIT_MAX_PX)
   const forward = direction >= 0 ? moved > commit : span - moved <= commit
   const target = forward ? to : from
-  tweenScroll(target, 420 + (760 * Math.abs(target - y)) / span, forward ? i + 1 : i)
+  // Between two rooms the camera travels far: the page takes its time, so the move reads as one calm glide.
+  const far = STOPS[i].kind === 'room' && STOPS[i + 1].kind === 'room'
+  tweenScroll(target, (far ? 700 : 420) + ((far ? 1500 : 760) * Math.abs(target - y)) / span, forward ? i + 1 : i)
 }
 
 function onScroll() {
@@ -163,7 +166,7 @@ function travel(i: number, y: number) {
   // Fără scenă 3D nu are cine să zboare: pagina doar derulează până la oprire.
   const noScene = useTour.getState().scene === 'failed'
   if (noScene || (distance <= 1.25 && live.flightTo === null)) {
-    tweenScroll(y, 700 + 500 * Math.min(distance, 1.5), i)
+    tweenScroll(y, 1200 + 900 * Math.min(distance, 1.5), i)
     return
   }
   cancelTween()

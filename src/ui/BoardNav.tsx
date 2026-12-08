@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import type { RoomSpec } from '../content/rooms'
+import { STOP_LIST } from '../content/stops'
 import { DEMOLITION_PHOTOS } from '../content/demolitions'
 import { boardButtons } from '../state/boardNav'
 import { useTour, wrapIndex } from '../state/tour'
@@ -24,6 +26,21 @@ export function BoardNav({ room, index }: { room: RoomSpec; index: number }) {
   const last = DEMOLITION_PHOTOS.length
   const back = slide === 1 ? 'Back to the whole board' : `Previous photo: ${title(slide - 1)}`
   const next = slide === last ? 'Back to the whole board' : `Next photo: ${title(slide + 1)}`
+
+  // Esc, at any moment on a photo, steps back to the whole board. An open full-size photo closes first (the
+  // dialog takes that Esc itself); the next Esc then shows the board.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      const { stop, recording, showRecording: show } = useTour.getState()
+      if (STOP_LIST[stop]?.room !== room) return
+      if (wrapIndex(Math.round(recording[index]), room.recordings.length) === 0) return
+      event.preventDefault()
+      show(index, 0)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [room, index])
 
   return (
     <nav className="boardnav" aria-label="Photos on the board">

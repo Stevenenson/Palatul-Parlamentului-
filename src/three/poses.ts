@@ -51,6 +51,7 @@ export function eraAt(t: number): number {
 export const makePose = (): Pose => ({ position: new Vector3(), target: new Vector3(), fov: 30 })
 
 const smoother = (x: number) => x * x * x * (x * (x * 6 - 15) + 10)
+const smooth = (x: number) => x * x * (3 - 2 * x)
 
 /** Cât se ridică traiectoria între două opriri: între două săli camera trece pe deasupra lor. */
 export function liftBetween(a: Pose, b: Pose, bothRooms: boolean): number {
@@ -63,13 +64,19 @@ export function liftBetween(a: Pose, b: Pose, bothRooms: boolean): number {
  * capetele au un mic palier, ca sala să stea pe loc cât scroll-ul abia a pornit.
  */
 export function blendPose(a: Pose, b: Pose, f: number, lift: number, out: Pose) {
-  const e = smoother(MathUtils.clamp((f - 0.05) / 0.9, 0, 1))
+  // A cubic ease (not the quintic one): the scroll or the flight timing already eases, and two steep curves on top
+  // of each other made the middle of a move rush.
+  const e = smooth(MathUtils.clamp((f - 0.04) / 0.92, 0, 1))
   out.position.lerpVectors(a.position, b.position, e)
-  out.position.y += Math.sin(Math.PI * e) * lift
+  const arc = Math.sin(Math.PI * e)
+  out.position.y += arc * lift
   // Privirea pleacă puțin înaintea camerei, ca să vezi încotro mergi.
-  const et = smoother(MathUtils.clamp((f - 0.02) / 0.78, 0, 1))
+  const et = smoother(MathUtils.clamp((f - 0.02) / 0.82, 0, 1))
   out.target.lerpVectors(a.target, b.target, et)
-  out.fov = MathUtils.lerp(a.fov, b.fov, e)
+  // Between rooms the gaze rises with the camera, over the roofs, instead of pitching down at the model, and the
+  // view opens a little in the middle of the move, then closes again as the next room comes.
+  out.target.y += arc * lift * 0.35
+  out.fov = MathUtils.lerp(a.fov, b.fov, e) + (lift > 0 ? arc * 6 : 0)
 }
 
 export function poseAt(t: number, out: Pose) {

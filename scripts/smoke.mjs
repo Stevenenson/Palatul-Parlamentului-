@@ -198,7 +198,8 @@ try {
     // The buttons travel with the photo while the camera glides: click once it is there.
     await page.waitForFunction(() => window.__tour.live.boardFocus > 0.99, null, { timeout: 8000 })
     await page.waitForTimeout(600)
-    await page.locator('#demolarile .boardnav__step').nth(1).click()
+    // Esc on a photo goes back to the whole board.
+    await page.keyboard.press('Escape')
     await page.waitForFunction(() => window.__tour.live.boardFocus === 0, null, { timeout: 8000 })
     await page.waitForTimeout(1500)
     const at = () => page.evaluate(() => window.__tour.printOnScreen(2))
@@ -210,8 +211,14 @@ try {
     const second = await at()
     await page.mouse.click(second.x, second.y)
     await page.waitForSelector('#demolarile dialog[open] img', { timeout: 3000 })
-    await page.click('#demolarile dialog[open] .btn')
-    expect((await page.locator('#demolarile dialog[open]').count()) === 0, 'the photo did not close')
+    // Esc closes the full-size photo first, and stays on it; a second Esc shows the whole board.
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('#demolarile dialog[open]'), null, { timeout: 3000 })
+    const kept = await page.evaluate(() => document.querySelector('#demolarile .recording__count').textContent.trim())
+    expect(kept === 'Photo 3 of 4', `the first Esc left ${kept}`)
+    await page.keyboard.press('Escape')
+    const board = await page.evaluate(() => document.querySelector('#demolarile .recording__count').textContent.trim())
+    expect(board === 'The board', `the second Esc left ${board}`)
   })
 
   await check('the demolitions room has its investigation board drawn on the end wall', async () => {
