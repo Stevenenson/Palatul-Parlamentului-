@@ -27,6 +27,8 @@ export const live = {
   focus: 0,
   /** 0..1: the tour is in the archive (the demolitions and the rooms to come): the scene and the page turn grey. */
   archive: 0,
+  /** 0..1: at the demolitions board, the dark room lit by its lamps. */
+  dark: 0,
   /** 0..1: the camera is close on a print of the demolitions board (not the whole board). */
   boardFocus: 0,
   /** 0..1: the "Moved churches" mode is on (labels and highlights). */

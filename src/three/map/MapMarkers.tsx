@@ -69,8 +69,7 @@ export function MapMarkers() {
     ROOMS.forEach((room, i) => {
       const { lines, material } = outlines[i]
       material.opacity = map * (hovered === i ? 1 : 0.6)
-      // The map is of the halls: the archive's rooms are not outlined on it.
-      lines.visible = map > 0.02 && !room.virtual
+      lines.visible = map > 0.02
 
       const pin = pinElements[i]
       if (!pin) return

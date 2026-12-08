@@ -135,7 +135,7 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
   const spots = useMemo(() => boardSpots(DEMOLITION_PHOTOS, room), [room])
   const projected = useMemo(() => new Vector3(), [])
   useFrame(() => {
-    const show = live.archive > 0.98 && STOP_LIST[useTour.getState().stop]?.room === room && Boolean(built)
+    const show = live.dark > 0.98 && STOP_LIST[useTour.getState().stop]?.room === room && Boolean(built)
     const count = room.recordings.length
     const slide = count ? wrapIndex(Math.round(useTour.getState().recording[index]), count) : 0
     const place = (button: HTMLElement | null, spot: { x: number; y: number; z: number } | undefined) => {

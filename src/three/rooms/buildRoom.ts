@@ -479,12 +479,31 @@ function archive(parts: Parts, room: RoomSpec) {
   }
 }
 
+/**
+ * A plain room of the archive (the construction, the 1:1 models): the grey of the archive, a skirting and a
+ * cornice, two light strips on the ceiling. Its slides hang on the end wall.
+ */
+function studio(parts: Parts, room: RoomSpec) {
+  const [L, H, D] = room.size
+  parts.add('ashFloor', floorPlane(L, D))
+  parts.add('ashShell', ...walls(L, H, D))
+  parts.add('ashShell', ceilingPlane(L, D, 0, H, 0))
+  const sides: Side[] = ['-x', '+x', '-z', '+z']
+  for (const side of sides) {
+    const run = side.endsWith('z') ? L : D
+    parts.add('ashTrim', wallBox(side, L, D, 0, 0, run, 0.45, 0.12))
+    parts.add('ashTrim', wallBox(side, L, D, 0, H - 0.7, run, 0.7, 0.35))
+  }
+  for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
+}
+
 const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void> = {
   gallery,
   hall,
   round,
   plenary,
   archive,
+  studio,
 }
 
 export type BuiltRoom = { group: Group; accent: MeshStandardMaterial; dispose: () => void }

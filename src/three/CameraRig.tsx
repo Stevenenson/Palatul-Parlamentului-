@@ -13,6 +13,7 @@ import {
   NARROW_WIDTH,
   STOPS,
   archiveAt,
+  darkAt,
   blendPose,
   cityAt,
   eraAt,
@@ -30,7 +31,9 @@ import { PALACE } from './palace/massing'
 import { PAPER } from './Lights'
 
 /** The archive's dark: the warm paper of the tour drains to it as the camera reaches the demolitions. */
-const ARCHIVE_GREY = new Color('#25262a')
+const ARCHIVE_GREY = new Color('#c9cac8')
+/** The demolitions board's dark room. */
+const ARCHIVE_DARK = new Color('#25262a')
 const PAPER_COLOR = new Color(PAPER)
 
 const FLIGHT_SECONDS = 2.2
@@ -171,6 +174,7 @@ export function CameraRig() {
     boardIndex: -1,
     /** The last `--archive` written to the page, so the style is touched only when it changes. */
     archiveCss: -1,
+    darkCss: -1,
   })
 
   useEffect(() => {
@@ -392,17 +396,22 @@ export function CameraRig() {
       live.era = eraAt(live.t)
     }
 
-    // The archive: the background and the fog turn grey, and the page follows through `--archive`.
+    // The archive: the background and the fog turn grey, and dark at the demolitions board; the page follows the
+    // dark through `--archive`.
     live.archive = archiveAt(live.t)
+    live.dark = darkAt(live.t)
     const archive = Math.round(live.archive * 100) / 100
-    if (archive !== r.archiveCss) {
+    const dark = Math.round(live.dark * 100) / 100
+    if (archive !== r.archiveCss || dark !== r.darkCss) {
       r.archiveCss = archive
-      document.documentElement.style.setProperty('--archive', String(archive))
+      r.darkCss = dark
+      document.documentElement.style.setProperty('--archive', String(dark))
       // Past halfway the room is dark: the top bar and the stop dots turn light on dark.
-      document.documentElement.toggleAttribute('data-archive', archive > 0.5)
-      if (state.scene.background instanceof Color) state.scene.background.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)
+      document.documentElement.toggleAttribute('data-archive', dark > 0.5)
       const fog = state.scene.fog as Fog | null
-      fog?.color.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)
+      for (const color of [state.scene.background instanceof Color ? state.scene.background : null, fog?.color]) {
+        color?.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive).lerp(ARCHIVE_DARK, dark)
+      }
     }
 
     // 1a. The overview of the moved churches, while the mode is on (and fading out as one is opened).
@@ -505,7 +514,8 @@ export function CameraRig() {
     r.sway = MathUtils.damp(r.sway, swayOn ? 1 : 0, 3, dt)
     const sway = Math.sin(state.clock.elapsedTime * 0.22) * 0.2 * r.sway
 
-    const look = atStop && stop.kind === 'room' && !instant ? 1 : 0
+    // At the demolitions board the camera holds still: the buttons on the board stay where the pointer goes.
+    const look = atStop && stop.kind === 'room' && !instant && live.dark < 0.5 ? 1 : 0
     r.lookYaw = MathUtils.damp(r.lookYaw, -live.pointerX * 0.1 * look, 3.5, dt)
     r.lookPitch = MathUtils.damp(r.lookPitch, live.pointerY * 0.035 * look, 3.5, dt)
 

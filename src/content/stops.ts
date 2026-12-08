@@ -14,8 +14,8 @@ const roomStop = (room: RoomSpec): StopInfo => ({ id: room.id, kind: 'room', lab
 /** The halls of the palace, in the tour's order. */
 export const HALLS = ROOMS.filter((room) => !room.virtual)
 /**
- * "The archive": the virtual rooms (the demolitions, and the rooms to come). They are not halls of the palace:
- * they come after the hall map, as the tour's last part, and the scene turns grey as the camera reaches them.
+ * "The archive": the virtual rooms (the demolitions, the construction, the 1:1 models). They are not halls of the
+ * palace: they come first after the palace, before the halls and their interviews, and the scene turns grey in them.
  */
 export const ARCHIVE = ROOMS.filter((room) => room.virtual)
 
@@ -23,9 +23,9 @@ export const STOP_LIST: StopInfo[] = [
   { id: 'uranus', kind: 'past', label: 'Before 1984' },
   { id: 'oras', kind: 'city', label: 'Today' },
   { id: 'palat', kind: 'exterior', label: 'The palace' },
+  ...ARCHIVE.map(roomStop),
   ...HALLS.map(roomStop),
   { id: 'harta', kind: 'map', label: 'Map of the halls' },
-  ...ARCHIVE.map(roomStop),
 ]
 
 export const LAST_STOP = STOP_LIST.length - 1
@@ -35,8 +35,14 @@ export const TODAY_STOP = STOP_LIST.findIndex((stop) => stop.kind === 'city')
 export const PALACE_STOP = STOP_LIST.findIndex((stop) => stop.kind === 'exterior')
 /** The hall map. */
 export const MAP_STOP = STOP_LIST.findIndex((stop) => stop.kind === 'map')
-/** The first stop of the archive (`LAST_STOP + 1` while the archive is empty). */
-export const ARCHIVE_STOP = ARCHIVE.length ? STOP_LIST.findIndex((stop) => stop.room === ARCHIVE[0]) : LAST_STOP + 1
+/** The first and the last stop of the archive (-10 while it is empty: nothing turns grey). */
+export const ARCHIVE_STOP = ARCHIVE.length ? STOP_LIST.findIndex((stop) => stop.room === ARCHIVE[0]) : -10
+export const ARCHIVE_END = ARCHIVE.length ? ARCHIVE_STOP + ARCHIVE.length - 1 : -10
+/** The stop of the demolitions board, the one dark room (-10 if there is none). */
+export const BOARD_STOP = (() => {
+  const i = STOP_LIST.findIndex((stop) => stop.room?.hologram.kind === 'board')
+  return i < 0 ? -10 : i
+})()
 /** The stop of room `i` in `ROOMS`. */
 export const stopOfRoom = (i: number) => STOP_LIST.findIndex((stop) => stop.room === ROOMS[i])
 /** The room (index in `ROOMS`) of stop `stop`, or -1. */

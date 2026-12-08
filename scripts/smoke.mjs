@@ -34,16 +34,17 @@ const currentStop = (page) =>
 try {
   const { context, page, errors, google } = await openTour(browser, site.url, { width: 1280, height: 800 })
   const anchors = await page.evaluate(() => window.__tour.anchors())
-  // The hall map; after it comes the archive (the demolitions), the tour's last stop.
-  const MAP = anchors.length - 2
-  const DEMOLITIONS = anchors.length - 1
-  // The stops, in order: the time journey (Uranus before 1984), today's city (where the page opens),
-  // the palace, then the halls (Galeria de Onoare, Sala Unirii, …) and the map.
+  // The stops, in order: the time journey (Uranus before 1984), today's city (where the page opens), the palace,
+  // the archive (the demolitions, the construction, the 1:1 models), the halls, and the map last.
+  const sections = await page.evaluate(() => [...document.querySelectorAll('main > section')].map((section) => section.id))
   const PAST = 0
   const TODAY = 1
   const PALACE = 2
-  const GALLERY = 3
-  const UNIRII = 4
+  const DEMOLITIONS = sections.indexOf('demolarile')
+  const GALLERY = sections.indexOf('galeria-de-onoare')
+  const UNIRII = sections.indexOf('sala-unirii')
+  const MAP = sections.indexOf('harta')
+  expect(MAP === anchors.length - 1 && DEMOLITIONS === PALACE + 1, `the stops are ${sections.join(' ')}`)
 
   await check('the page opens on today’s city, below the time journey', async () => {
     await waitForCamera(page)
@@ -140,29 +141,27 @@ try {
     expect((await currentStop(page)) === UNIRII, 'nu a ajuns în Sala Unirii')
   })
 
-  // The archive: the demolitions room comes after the hall map, is left off it, and turns the scene grey.
-  await check('the archive comes after the map, off the map, and turns the scene grey', async () => {
+  // The archive: first after the palace, on the map with the halls (listed first), grey, and dark at the board.
+  await check('the map lists the archive first, and its legend leads into the dark demolitions room', async () => {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[MAP])
     await waitForCamera(page)
-    const legend = await page.locator('.legend__item').count()
-    expect(legend === 4, `the legend has ${legend} items`)
-    expect((await page.locator('.pin[href="#demolarile"]').count()) === 0, 'the archive has a pin on the hall map')
-    expect((await page.evaluate(() => window.__tour.live.archive)) === 0, 'the map is already grey')
-    await page.evaluate((y) => window.scrollTo(0, y), anchors[DEMOLITIONS])
-    // The room is the map's neighbour: the page scrolls there instead of flying, so wait for the scroll.
-    await page.waitForFunction(
-      (y) => window.__tour.live.flightTo === null && Math.abs(window.scrollY - y) < 2,
-      anchors[DEMOLITIONS],
-      { timeout: 15000 },
-    )
+    const legend = await page.locator('.legend__item').evaluateAll((items) => items.map((item) => item.getAttribute('href')))
+    expect(legend.length === 7 && legend[0] === '#demolarile', `the legend is ${legend.join(' ')}`)
+    expect((await page.locator('.pin[href="#demolarile"]').count()) === 1, 'the demolitions room has no pin')
+    expect((await page.evaluate(() => window.__tour.live.archive)) === 0, 'the map is grey')
+    await page.click('.legend__item[href="#demolarile"]')
+    await page.waitForFunction(() => window.__tour.live.flightTo === null && location.hash === '#demolarile', null, {
+      timeout: 15000,
+    })
     await waitForCamera(page)
     expect((await currentStop(page)) === DEMOLITIONS, `settled on stop ${await currentStop(page)}`)
-    expect((await page.evaluate(() => window.__tour.live.archive)) > 0.99, 'the archive is not grey')
+    const live = await page.evaluate(() => ({ archive: window.__tour.live.archive, dark: window.__tour.live.dark }))
+    expect(live.archive > 0.99 && live.dark > 0.99, `the room is not grey and dark: ${JSON.stringify(live)}`)
   })
 
   await check('the demolitions room shows photos, one at a time and full size', async () => {
     const text = (selector) => page.evaluate((s) => document.querySelector(s).textContent.trim(), selector)
-    expect((await text('#demolarile .panel__index')) === 'The archive · file 1 of 1', 'the panel does not say it is in the archive')
+    expect((await text('#demolarile .panel__index')) === 'The archive · file 1 of 3', 'the panel does not say it is in the archive')
     // Arriving goes straight to photo 1. The room shows only the board: the panel and the card step aside, and the
     // way on is the ← → buttons on the photo's red pins.
     expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the room does not open on photo 1')
@@ -196,6 +195,9 @@ try {
     await page.locator('#demolarile .boardnav__disc').nth(3).click()
     const four = await page.evaluate(() => document.querySelector('#demolarile .recording__count').textContent.trim())
     expect(four === 'Photo 4 of 4', `disc 4 showed ${four}`)
+    // The buttons travel with the photo while the camera glides: click once it is there.
+    await page.waitForFunction(() => window.__tour.live.boardFocus > 0.99, null, { timeout: 8000 })
+    await page.waitForTimeout(600)
     await page.locator('#demolarile .boardnav__step').nth(1).click()
     await page.waitForFunction(() => window.__tour.live.boardFocus === 0, null, { timeout: 8000 })
     await page.waitForTimeout(1500)
@@ -379,9 +381,13 @@ try {
   })
 
   await check('Tab duce turul pe secțiunea elementului focusat', async () => {
-    await page.evaluate((y) => window.scrollTo(0, y), anchors[PALACE])
+    // From the last archive room into the first hall (the demolitions board has only its on-board buttons).
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[GALLERY - 1])
     await waitForCamera(page)
-    await page.focus('.hero .actions a:last-of-type')
+    await page.evaluate(() => {
+      const items = [...document.querySelectorAll('#machetele a[href], #machetele button')].filter((el) => el.offsetParent)
+      items.at(-1).focus()
+    })
     await page.keyboard.press('Tab')
     const focused = await page.evaluate(() => document.activeElement?.closest('main > section')?.id)
     expect(focused === 'galeria-de-onoare', `focusul e în ${focused}`)
@@ -533,7 +539,7 @@ try {
 
   await check('fiecare pin de pe hartă duce în sala lui', async () => {
     const ids = await page.evaluate(() => [...document.querySelectorAll('.pin')].map((pin) => pin.getAttribute('href')))
-    expect(ids.length === 4, `sunt ${ids.length} pinuri`)
+    expect(ids.length === 7, `sunt ${ids.length} pinuri`)
     for (let i = 0; i < ids.length; i++) {
       await page.evaluate((y) => window.scrollTo(0, y), anchors[MAP])
       await waitForCamera(page)
@@ -545,11 +551,12 @@ try {
       // De pe hartă, sala vecină se atinge prin derulare, celelalte prin zbor: așteptăm să ajungă pagina.
       await page.waitForFunction(
         (y) => window.__tour.live.flightTo === null && Math.abs(window.scrollY - y) < 2,
-        anchors[GALLERY + i],
+        anchors[sections.indexOf(ids[i].slice(1))],
         { timeout: 15000 },
       )
       await waitForCamera(page)
-      expect((await currentStop(page)) === GALLERY + i, `pinul ${ids[i]} a dus la oprirea ${await currentStop(page)}`)
+      const stop = sections.indexOf(ids[i].slice(1))
+      expect((await currentStop(page)) === stop, `pinul ${ids[i]} a dus la oprirea ${await currentStop(page)}`)
       expect((await page.evaluate(() => location.hash)) === ids[i], 'adresa nu are ancora sălii')
     }
   })
@@ -570,7 +577,7 @@ try {
 
   await check('panourile de sticlă estompează scena și în versiunea construită', async () => {
     const blur = await page.evaluate(() => {
-      const style = getComputedStyle(document.querySelector('.panel'))
+      const style = getComputedStyle(document.querySelector('#galeria-de-onoare .panel'))
       return style.backdropFilter || style.webkitBackdropFilter
     })
     expect(String(blur).includes('blur'), `filtrul de fundal al panoului e „${blur}”`)
@@ -585,13 +592,13 @@ try {
   const direct = await openTour(browser, site.url, { width: 1280, height: 800, hash: '#sala-unirii' })
   await check('un link direct către o sală pornește în sala aceea', async () => {
     await waitForCamera(direct.page)
-    const state = await direct.page.evaluate(() => ({
+    const state = await direct.page.evaluate((i) => ({
       t: window.__tour.live.t,
       y: window.scrollY,
-      anchor: window.__tour.anchors()[4],
+      anchor: window.__tour.anchors()[i],
       hash: location.hash,
-    }))
-    expect(Math.abs(state.t - 4) < 0.01, `turul e la t=${state.t}`)
+    }), UNIRII)
+    expect(Math.abs(state.t - UNIRII) < 0.01, `turul e la t=${state.t}`)
     expect(Math.abs(state.y - state.anchor) < 2, `scroll la ${state.y}, ancora la ${state.anchor}`)
     expect(state.hash === '#sala-unirii', `ancora din adresă e „${state.hash}”`)
   })
@@ -613,28 +620,29 @@ try {
     // Cu „Despre sală” deschis, panoul nu mai încape într-o fereastră joasă.
     await low.page.evaluate(() => document.querySelector('#galeria-de-onoare .about').setAttribute('open', ''))
     await low.page.waitForTimeout(300)
-    const info = await low.page.evaluate(() => {
+    const info = await low.page.evaluate((i) => {
       const section = document.getElementById('galeria-de-onoare')
-      return { top: window.__tour.anchors()[3], extra: section.offsetHeight - window.innerHeight }
-    })
+      return { top: window.__tour.anchors()[i], extra: section.offsetHeight - window.innerHeight }
+    }, GALLERY)
     expect(info.extra > 20, `secțiunea încape în fereastră (diferență ${info.extra} px); testul nu verifică nimic`)
     const target = info.top + info.extra - 4
     await low.page.evaluate((y) => window.scrollTo(0, y), target)
     await low.page.waitForTimeout(700)
     const state = await low.page.evaluate(() => ({ y: window.scrollY, t: window.__tour.live.tTarget }))
     expect(Math.abs(state.y - target) < 3, `pagina a fost mutată la ${state.y}`)
-    expect(Math.abs(state.t - 3) < 0.01, `turul a plecat din sală (t=${state.t})`)
+    expect(Math.abs(state.t - GALLERY) < 0.01, `turul a plecat din sală (t=${state.t})`)
   })
   await low.context.close()
 
   const phone = await openTour(browser, site.url, { width: 390, height: 844, scale: 2, mobile: true })
   await check('pe telefon, un swipe în sus trece la sala următoare', async () => {
     const tops = await phone.page.evaluate(() => window.__tour.anchors())
-    await phone.page.evaluate((y) => window.scrollTo(0, y), tops[2])
+    // From the last archive room into the first hall.
+    await phone.page.evaluate((y) => window.scrollTo(0, y), tops[GALLERY - 1])
     await waitForCamera(phone.page)
     const session = await phone.context.newCDPSession(phone.page)
     await session.send('Input.synthesizeScrollGesture', { x: 195, y: 600, yDistance: -260, speed: 900 })
-    await phone.page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[3], { timeout: 10000 })
+    await phone.page.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[GALLERY], { timeout: 10000 })
   })
   await check('pe telefon, un swipe orizontal pe hologramă schimbă filmarea', async () => {
     const session = await phone.context.newCDPSession(phone.page)
@@ -733,13 +741,13 @@ try {
   await check('fără WebGL, pagina spune ce lipsește și arată filmările în carduri', async () => {
     await bare.waitForSelector('.notice', { timeout: 8000 })
     expect((await bare.locator('.stage canvas').count()) === 0, 'scena a fost totuși montată')
-    expect((await bare.locator('.recording__media').count()) === 5, 'cardurile nu arată filmările')
+    expect((await bare.locator('.recording__media').count()) === 7, 'cardurile nu arată filmările')
     expect((await bare.locator('#sala-unirii video.recording__media').count()) === 1, 'filmarea video nu are player')
     await bare.click('.topbar__nav a[href="#harta"]')
     const tops = await bare.evaluate(() => window.__tour.anchors())
-    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[tops.length - 2], { timeout: 8000 })
+    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[MAP], { timeout: 8000 })
     await bare.click('.legend__item[href="#sala-unirii"]')
-    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[4], { timeout: 8000 })
+    await bare.waitForFunction((y) => Math.abs(window.scrollY - y) < 2, tops[UNIRII], { timeout: 8000 })
     expect(bareErrors.length === 0, bareErrors.join(' | '))
   })
   await plain.close()
@@ -748,7 +756,7 @@ try {
   await check('cu mișcare redusă, saltul la hartă e instantaneu', async () => {
     await reduced.page.click('.topbar__nav a[href="#harta"]')
     await reduced.page.waitForFunction(
-      () => window.__tour.live.flightTo === null && Math.abs(window.__tour.live.t - (window.__tour.anchors().length - 2)) < 0.01,
+      () => window.__tour.live.flightTo === null && Math.abs(window.__tour.live.t - (window.__tour.anchors().length - 1)) < 0.01,
       null,
       { timeout: 1500 },
     )

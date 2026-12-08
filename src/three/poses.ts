@@ -1,6 +1,16 @@
 import { MathUtils, Vector3 } from 'three'
 import type { RoomSpec } from '../content/rooms'
-import { ARCHIVE_STOP, LAST_STOP, MAP_STOP, PALACE_STOP, STOP_LIST, type StopInfo, TODAY_STOP } from '../content/stops'
+import {
+  ARCHIVE_END,
+  ARCHIVE_STOP,
+  BOARD_STOP,
+  LAST_STOP,
+  MAP_STOP,
+  PALACE_STOP,
+  STOP_LIST,
+  type StopInfo,
+  TODAY_STOP,
+} from '../content/stops'
 
 export type Pose = { position: Vector3; target: Vector3; fov: number }
 export type Stop = StopInfo & { pose: Pose }
@@ -90,9 +100,19 @@ export function mapAt(t: number): number {
   return MathUtils.smoothstep(t, MAP_STOP - 0.75, MAP_STOP - 0.1) * (1 - MathUtils.smoothstep(t, MAP_STOP + 0.1, MAP_STOP + 0.75))
 }
 
-/** 0..1: how far into the archive (the demolitions and its rooms): the scene and the page turn grey. */
+/** 0..1, up and back down: rises into a stretch of stops, `from`..`to`, and falls after it. */
+function within(t: number, from: number, to: number) {
+  return MathUtils.smoothstep(t, from - 0.7, from - 0.1) * (1 - MathUtils.smoothstep(t, to + 0.1, to + 0.7))
+}
+
+/** 0..1: in the archive (the demolitions, the construction, the 1:1 models): the scene turns grey. */
 export function archiveAt(t: number): number {
-  return MathUtils.smoothstep(t, ARCHIVE_STOP - 0.7, ARCHIVE_STOP - 0.1)
+  return within(t, ARCHIVE_STOP, ARCHIVE_END)
+}
+
+/** 0..1: at the demolitions board, the one dark room, lit only by its lamps; no panel or card on screen there. */
+export function darkAt(t: number): number {
+  return within(t, BOARD_STOP, BOARD_STOP)
 }
 
 /** Sub proporția asta de ecran păstrăm câmpul vizual orizontal, nu pe cel vertical. */
@@ -146,8 +166,8 @@ export function framingAt(t: number, width: number, out: { cx: number; cy: numbe
   const inside = MathUtils.smoothstep(t - PALACE_STOP, 0.15, 0.85)
   // În oraș, palatul stă ceva mai jos: deasupra lui rămâne loc pentru titlu.
   const city = cityAt(t)
-  // The archive's board room has no panel or card on screen: the view is centred again.
-  const open = archiveAt(t)
+  // The demolitions board has no panel or card on screen: the view is centred there.
+  const open = darkAt(t)
   if (width > NARROW_WIDTH) {
     out.cx = MathUtils.lerp(MathUtils.lerp(0.5, 0.64, inside), 0.5, open)
     out.cy = MathUtils.lerp(0.52, 0.5, inside) + 0.08 * city

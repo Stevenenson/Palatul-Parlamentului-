@@ -96,12 +96,9 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
               </a>
             )}
           </details>
-          {/* The archive's rooms are not halls of the palace: the hall map leaves them out. */}
-          {!room.virtual && (
-            <a className="link" {...stopLink('harta')}>
-              See the {place} on the map
-            </a>
-          )}
+          <a className="link" {...stopLink('harta')}>
+            See the {place} on the map
+          </a>
         </article>
         <RecordingCard room={room} index={index} />
       </div>

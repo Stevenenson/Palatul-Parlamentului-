@@ -53,7 +53,7 @@ export type RoomSpec = {
   floor: Vec3
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
-  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'archive'
+  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'archive' | 'studio'
   /**
    * `true` for a room that is not a real hall of the palace (the demolitions room): it is left out of the halls'
    * numbering, and its panel says so.
@@ -106,6 +106,21 @@ function testRecordings(
       firstIsVideo && i === 0
         ? { kind: 'video', src: TEST_VIDEO, silent: true }
         : { kind: 'image', src: TEST_IMAGE },
+    demo: true,
+  }))
+}
+
+/**
+ * Placeholder slides for an archive room whose material has not arrived yet (the construction, the 1:1 models): the
+ * user keeps these places for their photos and videos.
+ */
+function placeholderSlides(roomId: string, topics: [string, string, string]): Recording[] {
+  return topics.map((topic, i) => ({
+    id: `${roomId}-test-${i + 1}`,
+    title: `Test slide ${i + 1}`,
+    who: 'Reserved for a photo or a video',
+    text: topic,
+    media: { kind: 'image', src: TEST_IMAGE },
     demo: true,
   }))
 }
@@ -264,6 +279,52 @@ export const ROOMS: RoomSpec[] = [
     camera: { eye: [1.3, 5, 1.5], look: [1.3, 5.1, -12.5], fov: 46, phone: { eye: [0, 4.6, 2.5], look: [0, 5.5, -12.5] } },
     hologram: { kind: 'board', at: [0, 1.5, -12.42], yaw: 0, width: 20 },
     recordings: demolitionRecordings(),
+    photos: [],
+  },
+  {
+    // A virtual room for the construction that came after the demolitions; its material is still to come, so it
+    // holds placeholder slides. In the front-west pavilion, the mirror of the demolitions room.
+    id: 'constructia',
+    name: 'The construction',
+    note: 'A virtual room, not a hall of the palace',
+    text: 'This room will show how the palace was built, after the demolitions. Its photos and videos are still to be added.',
+    facts: [],
+    accent: '#7a776f',
+    floor: [-116, 12, 100],
+    size: [22, 10, 25],
+    style: 'studio',
+    slides: 'photos',
+    virtual: true,
+    camera: { eye: [0, 4.8, 7], look: [0, 4.4, -12.5], fov: 46, phone: { eye: [0, 4.6, 5], look: [0, 5.2, -12.5] } },
+    hologram: { kind: 'wall', at: [0, 1.6, -12.42], yaw: 0, width: 13 },
+    recordings: placeholderSlides('constructia', [
+      'The first photo of the construction goes here.',
+      'The second photo or video of the construction goes here.',
+      'The third photo or video of the construction goes here.',
+    ]),
+    photos: [],
+  },
+  {
+    // A virtual room for the 1:1 models: the palace as it was designed and as it was built. Placeholder slides
+    // until the material arrives. In the back-east pavilion.
+    id: 'machetele',
+    name: 'The 1:1 models',
+    note: 'A virtual room, not a hall of the palace',
+    text: 'This room will show the 1:1 models: the palace as it was designed, and as it was built in real life. Its photos and videos are still to be added.',
+    facts: [],
+    accent: '#6d7a86',
+    floor: [116, 12, -100],
+    size: [22, 10, 25],
+    style: 'studio',
+    slides: 'photos',
+    virtual: true,
+    camera: { eye: [0, 4.8, 7], look: [0, 4.4, -12.5], fov: 46, phone: { eye: [0, 4.6, 5], look: [0, 5.2, -12.5] } },
+    hologram: { kind: 'wall', at: [0, 1.6, -12.42], yaw: 0, width: 13 },
+    recordings: placeholderSlides('machetele', [
+      'The first photo of the models goes here.',
+      'The second photo or video of the models goes here.',
+      'The third photo or video of the models goes here.',
+    ]),
     photos: [],
   },
 ]

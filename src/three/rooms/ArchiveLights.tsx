@@ -61,7 +61,7 @@ export function ArchiveLights({ room, index }: { room: RoomSpec; index: number }
     lights.current.forEach((light, i) => {
       if (!light) return
       const strength = i === DEMOLITION_PHOTOS.length ? MAP_SPOT : slide === i + 1 ? SPOT_FOCUS : 1
-      level.current[i] = MathUtils.damp(level.current[i], SPOT * live.archive * strength, 4, dt)
+      level.current[i] = MathUtils.damp(level.current[i], SPOT * live.dark * strength, 4, dt)
       light.intensity = level.current[i] < 0.01 ? 0 : level.current[i]
     })
   })

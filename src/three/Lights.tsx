@@ -47,8 +47,8 @@ export function Lights() {
       gl.shadowMap.needsUpdate = true
     }
     const inside = 1 - live.solid
-    // The archive (the demolitions) is kept dark: its lamps light the board (`ArchiveLights`).
-    const dark = MathUtils.lerp(1, 0.07, live.archive)
+    // The demolitions room is kept dark: its lamps light the board (`ArchiveLights`).
+    const dark = MathUtils.lerp(1, 0.07, live.dark)
     if (sky.current) sky.current.intensity = 1.62 * dark
     if (sun.current) {
       sun.current.shadow.intensity = MathUtils.smoothstep(live.solid, 0.3, 0.95)

@@ -2527,3 +2527,65 @@ h2 {
     transition: none;
   }
 }
+
+/* The map lists the archive first, then the halls; each group under a small heading. */
+.legend__group + .legend__group .legend {
+  margin-top: 4px;
+}
+
+.legend__title {
+  margin: 16px 0 0;
+  font-family: var(--font-text);
+  font-size: var(--size-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.legend__title + .legend {
+  margin-top: 6px;
+}
+
+/* The archive's rooms: square badges with numbers, set apart from the halls' round Roman numerals. */
+.legend__dot--archive,
+.pin__number--archive {
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+/*
+ * A photo opened full size: as big as the screen allows, scaled up from the scan if it is small. Videos keep their
+ * own size limits.
+ */
+.lightbox:has(img) {
+  width: min(96vw, calc((92svh - 80px) * 1.6));
+  max-width: 96vw;
+  padding: 10px;
+}
+
+.lightbox img {
+  width: 100%;
+  height: auto;
+  max-height: calc(92svh - 80px);
+  object-fit: contain;
+}
+
+/* On phones the map lists 7 rooms: one line each, so the model and its pins keep the upper half of the screen. */
+@media (max-width: 700px) {
+  .map .legend__note {
+    display: none;
+  }
+
+  .map .legend__item {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+
+  .map .legend__title {
+    margin-top: 10px;
+  }
+
+  .map .panel > p {
+    display: none;
+  }
+}

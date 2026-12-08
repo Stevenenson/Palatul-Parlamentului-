@@ -60,18 +60,18 @@ export function App() {
         <PastSection />
         <Hero />
         <PalaceSection />
+        {/* The archive first (the demolitions, the construction, the 1:1 models), then the halls, then the map. */}
+        {ROOMS.map((room, i) =>
+          room.virtual ? (
+            <RoomSection key={room.id} room={room} index={i} />
+          ) : null,
+        )}
         {ROOMS.map((room, i) =>
           room.virtual ? null : (
             <RoomSection key={room.id} room={room} index={i} />
           ),
         )}
         <MapSection />
-        {/* The archive comes last: the rooms that are not halls of the palace. */}
-        {ROOMS.map((room, i) =>
-          room.virtual ? (
-            <RoomSection key={room.id} room={room} index={i} />
-          ) : null,
-        )}
       </main>
       <Footer />
       <StopNav />
