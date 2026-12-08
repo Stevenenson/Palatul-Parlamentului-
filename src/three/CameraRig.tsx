@@ -29,7 +29,7 @@ import {
 import { PALACE } from './palace/massing'
 import { PAPER } from './Lights'
 
-/** The archive's grey: the warm paper of the tour drains to it as the camera reaches the demolitions. */
+/** The archive's dark: the warm paper of the tour drains to it as the camera reaches the demolitions. */
 const ARCHIVE_GREY = new Color('#25262a')
 const PAPER_COLOR = new Color(PAPER)
 
@@ -46,7 +46,7 @@ const FAR = 4200
 /** How long the camera takes to come from the whole board to a print, and back, in seconds. */
 const BOARD_SECONDS = 1.1
 /** How much of the free screen a print fills: of the height and width on wide screens, above the card on phones. */
-const BOARD_FILL = { wide: { h: 0.6, w: 0.56, lift: 0.06 }, narrow: { h: 0.46, w: 0.94, lift: 0 } }
+const BOARD_FILL = { wide: { h: 0.56, w: 0.54, lift: 0.1 }, narrow: { h: 0.46, w: 0.94, lift: 0 } }
 /** The whole board keeps clear of the panel and the card. */
 const WHOLE_FILL = { wide: { h: 0.56, w: 0.52, lift: 0.09 }, narrow: { h: 0.4, w: 0.9, lift: 0 } }
 
@@ -397,6 +397,8 @@ export function CameraRig() {
     if (archive !== r.archiveCss) {
       r.archiveCss = archive
       document.documentElement.style.setProperty('--archive', String(archive))
+      // Past halfway the room is dark: the top bar and the stop dots turn light on dark.
+      document.documentElement.toggleAttribute('data-archive', archive > 0.5)
       if (state.scene.background instanceof Color) state.scene.background.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)
       const fog = state.scene.fog as Fog | null
       fog?.color.lerpColors(PAPER_COLOR, ARCHIVE_GREY, archive)

@@ -16,8 +16,8 @@
   --bronze: #6b5020; /* text mic: 6,6:1 pe hârtie, peste 4,5:1 și pe sticla de peste covoare */
   --gold: #d9c28c; /* doar pe fundal închis */
   --night: #101216;
-  /* The archive (the demolitions): grey paper, filed sheets, the board's red string. */
-  --archive-paper: #d6d7d6;
+  /* The archive (the demolitions): a dark room, filed sheets, the board's red string. */
+  --archive-paper: #25262a;
   --archive-sheet: #f1f0ec;
   --archive-line: #b9b8b3;
   --archive-red: #b3261e;

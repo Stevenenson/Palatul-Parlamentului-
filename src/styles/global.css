@@ -2407,3 +2407,21 @@ h2 {
   background: var(--archive-red);
   border-color: var(--archive-red);
 }
+
+/* In the dark archive, the bar and the stop dots turn light on dark, so they don't glare over the room. */
+:root[data-archive] .topbar,
+:root[data-archive] .stopnav {
+  --ink: #ece9e2;
+  --line-strong: #5b5d62;
+  color: var(--ink);
+}
+
+:root[data-archive] .topbar {
+  background: rgb(30 31 34 / 0.78);
+  border-bottom-color: rgb(255 255 255 / 0.08);
+}
+
+:root[data-archive] .topbar__nav a:hover,
+:root[data-archive] .topbar__nav a[aria-current='page'] {
+  background: rgb(255 255 255 / 0.1);
+}

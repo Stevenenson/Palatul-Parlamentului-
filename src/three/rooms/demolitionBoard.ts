@@ -597,3 +597,15 @@ export function printInScene(
     tilt: (photo.board.tilt * Math.PI) / 180,
   }
 }
+
+/** The centre of the 1911 map sheet in the scene (for its lamp). */
+export function mapInScene(room: Parameters<typeof printInScene>[1]) {
+  const scale = room.hologram.width / BOARD.width
+  const [fx, fy, fz] = room.floor
+  const [hx, hy, hz] = room.hologram.at
+  return {
+    x: fx + hx + (MAP.x + MAP.w / 2 - BOARD.width / 2) * scale,
+    y: fy + hy + (BOARD.height - MAP.y - MAP.h / 2) * scale,
+    z: fz + hz + 0.1,
+  }
+}

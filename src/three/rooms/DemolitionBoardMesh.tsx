@@ -112,18 +112,30 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
     if (wrapIndex(Math.round(recording[index]), room.recordings.length) === slide) set({ fullRequest: room.recordings[slide].id })
     else showRecording(index, slide)
   }
-  useEffect(() => () => void (document.body.style.cursor = ''), [])
+  // The hand over a print, on the canvas itself (its own `cursor: grab` would win over the page's). Checked every
+  // frame: when the camera moves away under a still mouse, no pointer-out arrives.
+  const gl = useThree((state) => state.gl)
+  const hovered = useRef(-1)
+  const pointing = useRef(false)
+  useFrame(() => {
+    const want = hovered.current >= 0 && here()
+    if (want === pointing.current) return
+    pointing.current = want
+    gl.domElement.style.cursor = want ? 'pointer' : ''
+  })
+  useEffect(() => () => void (gl.domElement.style.cursor = ''), [gl])
 
   // For the tests: where print `n` is on the screen, to click it.
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
   useEffect(() => {
     const tour = (window as unknown as { __tour?: Record<string, unknown> }).__tour
-    if (!tour) return
+    if (!tour) return undefined
     tour.printOnScreen = (n: number) => {
       const p = new Vector3(places[n].x, places[n].y, places[n].z).project(camera)
       return { x: ((p.x + 1) / 2) * size.width, y: ((1 - p.y) / 2) * size.height }
     }
+    return () => void delete tour.printOnScreen
   }, [camera, size, places])
 
   useFrame(() => {
@@ -172,8 +184,8 @@ export function DemolitionBoardMesh({ room, index }: { room: RoomSpec; index: nu
               material={printMaterials[i]}
               renderOrder={1}
               onClick={(event) => clickPrint(event, i)}
-              onPointerOver={() => here() && (document.body.style.cursor = 'pointer')}
-              onPointerOut={() => (document.body.style.cursor = '')}
+              onPointerOver={() => (hovered.current = i)}
+              onPointerOut={() => hovered.current === i && (hovered.current = -1)}
             >
               <planeGeometry args={[place.w + margin, place.h + margin]} />
             </mesh>
