@@ -1,5 +1,16 @@
+<!-- The palace in 3D: four stepped tiers in isometric view, lit from the top left. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#f2f0eb"/>
-  <path d="M4 25h24v-6h-4v-5h-4V9h-8v5H8v5H4z" fill="#17191d"/>
-  <rect x="4" y="25" width="24" height="2" fill="#c8452b"/>
+  <rect width="32" height="32" rx="6" fill="#e3ded3"/>
+  <path d="M3.20 18.19L16.96 26.13L16.96 23.75L3.20 15.80Z" fill="#b9b4a8" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M28.80 19.30L16.96 26.13L16.96 23.75L28.80 16.92Z" fill="#41454c" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M15.04 8.97L28.80 16.92L16.96 23.75L3.20 15.80Z" fill="#fbfaf7" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M6.64 15.88L16.83 21.76L16.83 19.38L6.64 13.50Z" fill="#b9b4a8" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M25.36 16.84L16.83 21.76L16.83 19.38L25.36 14.45Z" fill="#41454c" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M15.17 8.57L25.36 14.45L16.83 19.38L6.64 13.50Z" fill="#fbfaf7" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M9.67 13.66L16.55 17.63L16.55 15.09L9.67 11.12Z" fill="#b9b4a8" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M22.33 14.29L16.55 17.63L16.55 15.09L22.33 11.75Z" fill="#41454c" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M15.45 7.78L22.33 11.75L16.55 15.09L9.67 11.12Z" fill="#fbfaf7" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M12.70 11.27L16.28 13.34L16.28 10.48L12.70 8.41Z" fill="#b9b4a8" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M19.30 11.59L16.28 13.34L16.28 10.48L19.30 8.73Z" fill="#41454c" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M15.72 6.67L19.30 8.73L16.28 10.48L12.70 8.41Z" fill="#fbfaf7" stroke="#17191d" stroke-width="0.5" stroke-linejoin="round"/>
 </svg>
