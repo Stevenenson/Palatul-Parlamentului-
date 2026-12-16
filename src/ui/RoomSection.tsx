@@ -67,7 +67,8 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
             {room.name}
           </h2>
           <p className="panel__note">{room.note}</p>
-          <dl className="facts facts--panel">
+          {/* On the phone these two figures move into "About" (the copy below), so the card stays short. */}
+          <dl className="facts facts--panel facts--lead">
             {room.facts.slice(0, 2).map((fact) => (
               <div key={fact.label} className="fact">
                 <dt>{fact.label}</dt>
@@ -78,6 +79,14 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
           {/* Restul stă pliat, ca panoul să lase sala la vedere. */}
           <details className="about">
             <summary>About the {place}</summary>
+            <dl className="facts facts--panel facts--phone">
+              {room.facts.slice(0, 2).map((fact) => (
+                <div key={fact.label} className="fact">
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
             <p>{room.text}</p>
             {room.facts.length > 2 && (
               <dl className="facts facts--panel">
@@ -95,8 +104,11 @@ export function RoomSection({ room, index }: { room: RoomSpec; index: number }) 
                 Read the full chapter in the History
               </a>
             )}
+            <a className="link about__map" {...stopLink('harta')}>
+              See the {place} on the map
+            </a>
           </details>
-          <a className="link" {...stopLink('harta')}>
+          <a className="link panel__map" {...stopLink('harta')}>
             See the {place} on the map
           </a>
         </article>

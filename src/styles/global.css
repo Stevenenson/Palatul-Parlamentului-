@@ -2586,3 +2586,90 @@ h2 {
     display: none;
   }
 }
+
+/* ——— Phone: a shorter hall card, and the tour's progress under the top bar ——— */
+
+/* Desktop keeps the figures and the map link on the card itself; their phone copies live inside "About". */
+.about .facts--phone,
+.about__map,
+.stopbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /*
+   * The video card and the hall card used to stack taller than the screen, so the hall card ran off the bottom.
+   * On the phone the card keeps the number, the name, one line of note and "About"; the figures and the map
+   * link fold into "About".
+   */
+  .panel .facts--lead,
+  .panel__map {
+    display: none;
+  }
+
+  .about .facts--phone {
+    display: flex;
+    margin-top: 2px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .about__map {
+    display: inline-flex;
+  }
+
+  .panel {
+    padding-block: 16px 4px;
+  }
+
+  .panel .about {
+    margin-top: 10px;
+  }
+
+  /* One segment per stop, just under the top bar: done ones darker, the current one in the accent. */
+  .stopbar {
+    position: fixed;
+    top: var(--bar);
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    gap: 3px;
+    height: 3px;
+    padding-inline: 3px;
+    pointer-events: none;
+  }
+
+  .stopbar__seg {
+    flex: 1;
+    border-radius: 2px;
+    background: rgb(23 25 29 / 0.14);
+    transition: background-color var(--t-2) var(--ease);
+  }
+
+  .stopbar__seg[data-state='done'] {
+    background: rgb(23 25 29 / 0.5);
+  }
+
+  .stopbar__seg[data-state='now'] {
+    background: var(--accent);
+  }
+
+  :root[data-archive] .stopbar__seg {
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  :root[data-archive] .stopbar__seg[data-state='done'] {
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  :root[data-archive] .stopbar__seg[data-state='now'] {
+    background: var(--archive-red);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stopbar__seg {
+    transition: none;
+  }
+}
