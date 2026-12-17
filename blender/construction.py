@@ -26,6 +26,13 @@ CAM_LOC = (1.793, -2.524, 0.64)
 CAM_ROT = (1.3927, 0.0, 0.6024)
 CAM_LENS = 25  # the viewport's 50 mm (its lens counts a 72 mm sensor)
 
+# Models from `Poze Constructie/`, made ready by prepare_assets.py (real metres, standing on z = 0, facing +X).
+# Like the drawn trucks, people and machines are shown larger than the 1:100 palace, as in a model-maker's diorama.
+ASSETS = f'{ROOT}/blender/assets.blend'
+A_MACH = 0.028      # scene units per real metre: machines, mixers, drums (the drawn trucks are at this size too)
+A_CRANE = 0.025     # tower cranes
+H_PERSON = 0.058    # a person's height in the scene, drawn workers and the scanned worker alike
+
 def bx(x): return PX + x * S
 def by(z): return PY - z * S
 def bz(y): return Z0 + (y + 9) * S
@@ -33,10 +40,15 @@ def bz(y): return Z0 + (y + 9) * S
 # ---------------------------------------------------------------- scene reset
 
 def reset():
+    for sc in list(bpy.data.scenes):
+        if sc.name == 'AssetPrep' and len(bpy.data.scenes) > 1:
+            if bpy.context.window.scene == sc: bpy.context.window.scene = next(x for x in bpy.data.scenes if x != sc)
+            bpy.data.scenes.remove(sc)
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     for c in list(bpy.data.collections): bpy.data.collections.remove(c)
     for d in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.lights, bpy.data.cameras):
         for x in list(d): d.remove(x)
+    bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
 # ---------------------------------------------------------------- materials
 
@@ -355,6 +367,49 @@ def set_stage(k):
         if o: o.hide_render = o.hide_viewport = not (a <= k <= b)
     bpy.context.scene['stage'] = k
 
+# ---------------------------------------------------------------- models
+
+ASSET_NAMES = ('A_worker', 'A_excavator', 'A_mini_excavator', 'A_mixer', 'A_barrel',
+               'A_crane_base', 'A_crane_mast', 'A_crane_top', 'A_crane_top_bare')
+_BOUNDS = {}
+
+def load_assets():
+    with bpy.data.libraries.load(ASSETS, link=False) as (src, dst):
+        dst.collections = [n for n in src.collections if n in ASSET_NAMES]
+    for c in dst.collections: c.use_fake_user = True
+    _BOUNDS.clear()
+
+def cbounds(name):
+    """Min and max corner of a model in its own metres (its objects carry no transforms)."""
+    if name not in _BOUNDS:
+        pts = [Vector(c) for o in bpy.data.collections[name].all_objects if o.type == 'MESH' for c in o.bound_box]
+        _BOUNDS[name] = (Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)]))
+    return _BOUNDS[name]
+
+def inst(name, coll, loc, rot=0.0, s=A_MACH, sz=None, a=1, b=5):
+    """Places one model as a collection instance (the mesh is shared), shown in stages a to b."""
+    e = bpy.data.objects.new(name[2:], None)
+    e.instance_type = 'COLLECTION'; e.instance_collection = bpy.data.collections[name]
+    e.location = loc; e.rotation_euler = (0, 0, rot); e.scale = (s, s, sz if sz is not None else s)
+    e.empty_display_size = 0.02
+    coll.objects.link(e)
+    return staged(e, a, b)
+
+def crane_model(coll, x, y, zb, h, ang, a, b, top='A_crane_top', s=A_CRANE):
+    """The tower crane model: its concrete foot, a mast of h (one or more sections, stretched a little to fit) and
+    the slewing top with the jib towards ang. Returns the height of the underside of the jib."""
+    lift = -cbounds('A_crane_base')[0].z * s
+    seg = bpy.data.collections['A_crane_mast'].get('height', 40.06) * s
+    n = max(1, round(h / seg))
+    inst('A_crane_base', coll, (x, y, zb), ang, s, a=a, b=b)
+    for i in range(n):
+        inst('A_crane_mast', coll, (x, y, zb + lift + h * i / n), ang, s, sz=s * h / n / seg, a=a, b=b)
+    inst(top, coll, (x, y, zb + lift + h), ang, s, a=a, b=b)
+    return zb + lift + h + bpy.data.collections['A_crane_top_bare'].get('jib_bottom', 0.5) * s
+
+def person(coll, x, y, z, rot, rng, k):
+    return inst('A_worker', coll, (x, y, z), rot, H_PERSON / 1.9 * rng.uniform(0.95, 1.05), a=k, b=k)
+
 # ---------------------------------------------------------------- building parts
 
 def solid(mb, v, M):
@@ -564,31 +619,40 @@ def worker(mb, x, y, z, rot, M, rng, H=0.064, pose=None):
 def official(mb, x, y, z, rot, M, coat, hat, H=0.078, point=False, paper=False):
     """A figure in a long coat and a winter hat, as in the photo of the visit. `rot` faces the figure."""
     c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy): return (x + dx * c - dy * s, y + dx * s + dy * c)
+    def at(dx, dy, dz): return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
     w = H * 0.3
-    for side in (-1, 1):
-        lx, ly = at(0, side * w * 0.2); mb.cbox(lx, ly, z, w * 0.36, w * 0.34, H * 0.3, M['coat'], rot)
-    bxy = at(0, 0)
-    mb.cbox(bxy[0], bxy[1], z + H * 0.22, w * 0.62, w * 1.05, H * 0.52, M[coat], rot)   # long coat
-    hz = z + H * 0.83
-    mb.sphere((bxy[0], bxy[1], hz), H * 0.085, M['skin'], n=8, rings=6)
+    for side in (-1, 1):   # shoes and trouser legs below the coat
+        p = at(w * 0.1, side * w * 0.2, 0); mb.cbox(p.x, p.y, z, w * 0.5, w * 0.26, H * 0.035, M['dark'], rot)
+        mb.cyl(at(0, side * w * 0.2, H * 0.03), at(0, side * w * 0.2, H * 0.3), w * 0.14, M['coat'], n=8)
+    for side in (-1, 1):   # the coat in two tapered halves, for an oval section that widens to the hem
+        mb.cyl(at(0, side * w * 0.2, H * 0.2), at(0, side * w * 0.2, H * 0.7), w * 0.42, M[coat], n=14, r1=w * 0.35)
+        mb.sphere(tuple(at(0, side * w * 0.42, H * 0.68)), w * 0.2, M[coat], n=10, rings=6)
+    for k in range(3):     # buttons
+        mb.sphere(tuple(at(w * 0.5, 0, H * (0.38 + k * 0.1))), H * 0.008, M['dark'], n=6, rings=4)
+    mb.cyl(at(0, 0, H * 0.68), at(0, 0, H * 0.745), w * 0.4, M[hat] if hat != 'cap' else M[coat], n=14, r1=w * 0.3)  # collar
+    mb.cyl(at(0, 0, H * 0.72), at(0, 0, H * 0.79), w * 0.13, M['skin'], n=8)
+    hz = H * 0.845
+    mb.sphere(tuple(at(0, 0, hz)), H * 0.072, M['skin'], n=14, rings=10)
+    mb.sphere(tuple(at(H * 0.07, 0, hz - H * 0.005)), H * 0.012, M['skin'], n=6, rings=4)   # nose
+    h0 = at(0, 0, hz)
     if hat == 'cap':   # peaked military cap
-        mb.cyl((bxy[0], bxy[1], hz + H * 0.05), (bxy[0], bxy[1], hz + H * 0.1), H * 0.11, M['uniform'], n=12)
-        p = at(H * 0.08, 0); mb.cbox(p[0], p[1], hz + H * 0.045, H * 0.08, H * 0.16, H * 0.01, M['dark'], rot)
-    else:              # fur hat
-        mb.cyl((bxy[0], bxy[1], hz + H * 0.03), (bxy[0], bxy[1], hz + H * 0.13), H * 0.095, M[hat], n=12)
-    sh = z + H * 0.68
+        mb.cyl(h0 + Vector((0, 0, H * 0.04)), h0 + Vector((0, 0, H * 0.095)), H * 0.08, M['uniform'], n=16, r1=H * 0.1)
+        p = at(H * 0.075, 0, hz + H * 0.035); mb.cbox(p.x, p.y, p.z, H * 0.07, H * 0.13, H * 0.008, M['dark'], rot)
+    else:              # fur hat, a little wider at the top
+        mb.cyl(h0 + Vector((0, 0, H * 0.025)), h0 + Vector((0, 0, H * 0.125)), H * 0.085, M[hat], n=16, r1=H * 0.095)
     for side in (-1, 1):
-        base = Vector((*at(0, side * w * 0.62), sh))
-        if point and side == -1:   # arm stretched out towards the building
-            tip = Vector((*at(H * 0.42, side * w * 0.9), sh + H * 0.12))
-            mb.beam(base, tip, w * 0.24, M[coat]); mb.sphere(tuple(tip), H * 0.03, M['skin'], n=6, rings=4)
+        sh = at(0, side * w * 0.55, H * 0.68)
+        if point and side == -1:   # arm stretched out towards the building, the index finger out
+            el, ha = at(H * 0.2, side * w * 0.78, H * 0.72), at(H * 0.4, side * w * 0.95, H * 0.79)
+            mb.beam(ha, at(H * 0.45, side * w * 0.98, H * 0.805), H * 0.008, M['skin'])
         elif paper and side == 1:  # holding a sheet of paper in front
-            tip = Vector((*at(H * 0.2, side * w * 0.3), sh - H * 0.08))
-            mb.beam(base, tip, w * 0.24, M[coat])
-            mb.cbox(tip.x, tip.y, tip.z - H * 0.02, H * 0.02, H * 0.09, H * 0.07, M['print'], rot)
+            el, ha = at(H * 0.05, side * w * 0.62, H * 0.5), at(H * 0.2, side * w * 0.2, H * 0.56)
+            mb.cbox(ha.x, ha.y, ha.z - H * 0.03, H * 0.02, H * 0.09, H * 0.07, M['print'], rot)
         else:
-            mb.beam(base, base - Vector((0, 0, H * 0.36)), w * 0.24, M[coat])
+            el, ha = at(H * 0.02, side * w * 0.64, H * 0.48), at(H * 0.06, side * w * 0.56, H * 0.34)
+        mb.cyl(sh, el, w * 0.15, M[coat], n=8, r1=w * 0.13)
+        mb.cyl(el, ha, w * 0.13, M[coat], n=8, r1=w * 0.11)
+        mb.sphere(tuple(ha), H * 0.022, M['skin'], n=8, rings=5)
 
 def visit_platform(mb, cx, cy, M, target):
     """A railed platform on the crane mast, at the height of the upper floors, with the official group
@@ -755,6 +819,20 @@ def beams_stack(mb, x, y, z, rot, M):
             p1 = (x + 0.06 * c - dy * s, y + 0.06 * s + dy * c, z + 0.003 + k * 0.0055)
             mb.beam(p0, p1, 0.005, M['rebar'] if k == 0 else M['steel'])
 
+def site_hut(mb, x, y, z, rot, M):
+    """A site office: a 6 m container with windows, a door and a step, at the size of the machines."""
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy): return x + dx * c - dy * s, y + dx * s + dy * c
+    L, W, H = 6 * A_MACH, 2.4 * A_MACH, 2.6 * A_MACH
+    mb.cbox(x, y, z, L, W, H, M['white'], rot)
+    mb.cbox(x, y, z + H, L + 0.003, W + 0.003, 0.004, M['dark'], rot)                 # roof edge
+    for dx in (-0.3, 0.05, 0.3):                                                     # windows on the long side
+        p = at(dx * L, -W / 2 - 0.0008); mb.cbox(*p, z + H * 0.45, L * 0.16, 0.0016, H * 0.3, M['glass'], rot)
+    p = at(-0.12 * L, -W / 2 - 0.0008); mb.cbox(*p, z + 0.004, L * 0.11, 0.0016, H * 0.75, M['dark'], rot)   # door
+    p = at(-0.12 * L, -W / 2 - 0.008); mb.cbox(*p, z, L * 0.16, 0.014, 0.005, M['steel'], rot)              # step
+    for i in range(1, 8):                                                            # corrugation ribs
+        p = at((i / 8 - 0.5) * L, W / 2 + 0.0008); mb.cbox(*p, z, 0.0016, 0.0016, H, M['steel'], rot)
+
 def mound(mb, x, y, z, r, M):
     mb.sphere((x, y, z), r, M['earth'], n=14, rings=8, half=True, sz=0.4)
 
@@ -817,6 +895,7 @@ def build():
     mb.build('Lamp', C_desk)
 
     draw_sheet(M, C_draw)
+    load_assets()
 
     # palace: ghost lines, frames, finished volumes, per stage
     for k in range(1, 6):
@@ -1014,47 +1093,146 @@ def text(coll, body, x, y, size, m, align='LEFT', rot=0.0):
     cu.materials.append(m); coll.objects.link(o)
     return o
 
+SITE_X0, SITE_X1, SITE_Z0, SITE_Z1 = -195, 325, -165, 218   # the site's extent on the sheet, in site metres
+CORNICE_DETAIL = (232, 189, 64)   # the drawn detail circle near the camera: nothing stands on it
+
+def roof_y(x, z, k, pad=4):
+    """Height (site metres) of a finished roof a person can stand on at this point, or None: the highest finished
+    volume under the point, kept clear of walls that rise higher and of the parts still being framed."""
+    best, block = None, []
+    for v in VOLS:
+        x0, x1 = sorted((v['x0'], v['x1'])); z0, z1 = sorted((v['z0'], v['z1']))
+        f, done = schedule(v['id'])
+        if k >= done:
+            if x0 + pad < x < x1 - pad and z0 + pad < z < z1 - pad: best = max(best or -99, v['y1'])
+            if x0 - pad < x < x1 + pad and z0 - pad < z < z1 + pad: block.append(v['y1'])
+        elif f and k >= f and x0 - pad < x < x1 + pad and z0 - pad < z < z1 + pad:
+            return None
+    if best is None or any(y > best + 0.5 for y in block): return None
+    return best
+
+def facing(x, z, tx, tz):
+    """Scene rotation that turns a model's front (+X) from site point (x, z) towards (tx, tz)."""
+    return math.atan2(-(tz - z), tx - x)
+
+class Spots:
+    """Keeps what is placed on one stage's site apart, off the building and on level ground (site metres). A thing is
+    a rectangle of half length hl along its rotation and half width hw; it is kept as circles along its length."""
+    def __init__(self, k, rng):
+        self.k, self.rng = k, rng
+        pc = photo_crane_base()
+        self.taken = [CORNICE_DETAIL, ((pc.x - PX) / S, (PY - pc.y) / S, 8.0)]
+        self.machines = []   # (x, z, r): a person just behind one, seen from the camera, seems to stand on it
+        self.cam = ((CAM_LOC[0] - PX) / S, (PY - CAM_LOC[1]) / S)
+
+    def hidden(self, x, z):
+        cx, cz = self.cam
+        for mx_, mz_, r in self.machines:
+            dx, dz = mx_ - cx, mz_ - cz; L = math.hypot(dx, dz)
+            px, pz = x - cx, z - cz
+            along = (px * dx + pz * dz) / L
+            if L < along < L + r + 16 and abs(px * dz - pz * dx) / L < r + 2: return True
+        return False
+
+    def shape(self, x, z, rot, hl, hw):
+        u = (math.cos(rot), -math.sin(rot)); v = (math.sin(rot), math.cos(rot))
+        n = max(1, int(round(hl / hw)))
+        circles = [(x + u[0] * t, z + u[1] * t, hw + 0.4) for t in ([0.0] if n == 1 else
+                   [-(hl - hw) + 2 * (hl - hw) * i / (n - 1) for i in range(n)])]
+        corners = [(x + u[0] * hl * i + v[0] * hw * j, z + u[1] * hl * i + v[1] * hw * j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        return circles, corners
+
+    def fits(self, x, z, rot, hl, hw, level, pad, roof):
+        circles, corners = self.shape(x, z, rot, hl, hw)
+        if not all(SITE_X0 < cx < SITE_X1 and SITE_Z0 < cz < SITE_Z1 for cx, cz in corners): return None
+        if any((cx - a) ** 2 + (cz - b) ** 2 < (r + c) ** 2 for cx, cz, r in circles for a, b, c in self.taken): return None
+        if hl <= 2 and self.hidden(x, z): return None
+        if roof:
+            ys = {roof_y(cx, cz, self.k) for cx, cz in (corners if level else [(x, z)])}
+        else:
+            if self.k >= 2 and any(in_building(cx, cz, pad=pad + r) for cx, cz, r in circles): return None
+            ys = {ground_y(cx, cz, self.k) for cx, cz in (corners if level else [(x, z)])}
+        if len(ys) != 1 or None in ys: return None
+        return circles, ys.pop()
+
+    def put(self, x, z, rot=0.0, hl=1.0, hw=None, level=False, pad=4, tries=90, step=None, roof=False):
+        hw = hl if hw is None else hw
+        step = step or max(2.5, hw)
+        for i in range(tries):
+            xx, zz = x, z
+            if i:
+                t = self.rng.uniform(0, 2 * math.pi); d = step * math.sqrt(i)
+                xx, zz = x + d * math.cos(t), z + d * math.sin(t)
+            got = self.fits(xx, zz, rot, hl, hw, level, pad, roof)
+            if got:
+                self.taken += got[0]; return xx, zz, got[1]
+        return None
+
+    def anywhere(self, zones, hl=1.0, **kw):
+        for _ in range(40):
+            zx, zz = self.rng.choice(zones)
+            got = self.put(self.rng.uniform(*zx), self.rng.uniform(*zz), hl=hl, tries=4, **kw)
+            if got: return got
+        return None
+
 def build_site(M, coll, rng):
-    """Cranes, workers, vehicles and materials for each stage."""
-    # cranes: site x, site z, jib angle (deg), jib length, height by stage
-    CRANES = [
-        (-152, 35, 10, 0.8, {2: 0.5, 3: 0.72, 4: 1.0, 5: 1.05}),
-        (150, -30, 200, 0.75, {2: 0.45, 3: 0.68, 4: 0.95}),
-        (10, -128, 70, 0.9, {3: 0.75, 4: 1.25, 5: 1.25}),
-        (-95, -135, 120, 0.7, {3: 0.6, 4: 0.8, 5: 0.8}),
-        (152, 92, 150, 0.7, {4: 0.72}),
+    """Cranes, people, machines and materials for each stage. The cranes, the excavators, the drum mixers, the drums
+    and most of the standing people are the models from `Poze Constructie/`; drawn workers do the jobs the scanned
+    pose can't (digging, carrying, pushing barrows). Nothing overlaps, stands in the building or straddles a step."""
+    CRANES = [  # site x, site z, jib angle (deg), mast height by stage (scene units)
+        (-152, 35, 10, {2: 0.78, 3: 0.86, 4: 1.0, 5: 1.05}),
+        (150, -30, 200, {2: 0.75, 3: 0.82, 4: 0.95}),
+        (10, -132, 70, {3: 0.9, 4: 1.22, 5: 1.22}),
+        (-95, -138, 120, {3: 0.78, 4: 0.86, 5: 0.86}),
+        (152, 92, 150, {4: 0.78}),
     ]
+    # each crane keeps its place through the stages: placed once, on the ground of stage 2 (the terraces)
+    fix = Spots(2, random.Random(7)); spots = []
+    for (x, z, ang, hs) in CRANES:
+        got = fix.put(x, z, 0.0, 7.5, 7.5, level=True, pad=3) or (x, z, ground_y(x, z, 2))
+        spots.append(got)
+    H = H_PERSON
+    front = ((-170, 170), (128, 214)); left = ((-192, -140), (-150, 150)); right = ((140, 192), (-150, 150))
+    yard = ((198, 318), (-32, 124))   # beside the building, nearest the camera: offices, a parked fleet, stores
+    def W(x, z, y): return (bx(x), by(z), bz(y))
+
     for k in range(1, 6):
-        mb = MB([M['crane']])
-        for (x, z, ang, L, hs) in CRANES:
+        sp = Spots(k, rng)
+        mw = MB([M['vest']]); mv = MB([M['crane']]); mm = MB([M['plank']])
+        for (x, z, ang, hs), (cx, cz, cy) in zip(CRANES, spots):
             if k not in hs: continue
-            a = math.radians(ang + k * 17)
-            crane(mb, bx(x), by(z), Z0, hs[k], L, a, M, trolley=0.45 + 0.08 * k % 0.4)
+            sp.taken.append((cx, cz, 7.5))
+            crane_model(coll, bx(cx), by(cz), bz(cy), hs[k], math.radians(ang + k * 17), k, k)
         if k == 4:
             # the crane closest to the viewer carries the visit: they look at the central tower
-            cx, cy = bx(152), by(92)
-            visit_platform(mb, cx, cy, M, (bx(0), by(48)))
-        if mb.v: staged(mb.build(f'Cranes_S{k}', coll), k, k)
+            cx, cz, _ = spots[4]
+            bpy.context.scene['visit_at'] = (cx, cz)     # for the close-up camera
+            mb = MB([M['crane']])
+            visit_platform(mb, bx(cx), by(cz), M, (bx(0), by(48)))
+            staged(mb.build('Visit_S4', coll), 4, 4)
 
-        # workers, vehicles, materials
-        mw = MB([M['vest']]); mv = MB([M['crane']]); mm = MB([M['plank']])
-        def gpt(zone):
-            for _ in range(200):
-                x = rng.uniform(*zone[0]); z = rng.uniform(*zone[1])
-                if not in_building(x, z, pad=4 if k >= 2 else -200): return x, z
-            return x, z
-        front = ((-160, 160), (125, 200)); left = ((-185, -138), (-140, 150)); right = ((138, 185), (-140, 150))
-        n_workers = {1: 22, 2: 34, 3: 38, 4: 40, 5: 34}[k]
-        for i in range(n_workers):
-            zone = (front, front, left, right)[i % 4]
-            x, z = gpt(zone)
-            worker(mw, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 6.28), M, rng)
-        # workers on the building: on the roof of the base and on the slabs
-        if k >= 3:
-            for i in range(12):
-                x = rng.uniform(-120, 120); z = rng.uniform(62, 108)
-                y = 28 if k == 3 else 48 if abs(x) < 97 else 28
-                worker(mw, bx(x), by(z), bz(y), rng.uniform(0, 6.28), M, rng)
+        for (hx, hz) in ((306, -22), (306, -6)):   # two site offices, the same through the stages
+            sp.taken.append((hx, hz, 8.0))
+            site_hut(mm, bx(hx), by(hz), Z0, 0.0, M)
+        machines = []   # (x, z, rot, half length, half width): people stop to watch some of them
+        def machine(name, x, z, rot, hl, hw):
+            got = sp.put(x, z, rot, hl, hw, level=True, pad=6)
+            if got:
+                inst(name, coll, W(*got), rot, A_MACH, a=k, b=k); machines.append((got[0], got[1], rot, hl, hw))
+                sp.machines.append((got[0], got[1], hl))
+            return got
+        def truck(fn, x, z, rot, hl=12.8, hw=4.2, **kw):
+            got = sp.put(x, z, rot, hl, hw, level=True, pad=6)
+            if got:
+                fn(mv, *W(*got), rot, M, **kw); machines.append((got[0], got[1], rot, hl, hw))
+                sp.machines.append((got[0], got[1], hl))
+            return got
+        def side_of(x, z, rot, hw, gap):  # a point beside a machine, on its left
+            return x + math.sin(rot) * (hw + gap), z + math.cos(rot) * (hw + gap)
+        cam = ((CAM_LOC[0] - PX) / S, (PY - CAM_LOC[1]) / S)
+        def far_side(x, z, rot):          # the side turned away from the camera, so nothing hides the machine
+            return rot if math.sin(rot) * (cam[0] - x) + math.cos(rot) * (cam[1] - z) < 0 else rot + math.pi
+
         if k == 1:
             # setting out: stakes and string along the base outline, survey tripod, earthworks
             pts = [(-129, 112), (129, 112), (129, -112), (-129, -112)]
@@ -1064,43 +1242,104 @@ def build_site(M, coll, rng):
                     xx, zz = ax + (cx - ax) * t / 10, az + (cz - az) * t / 10
                     mm.beam((bx(xx), by(zz), Z0), (bx(xx), by(zz), Z0 + 0.025), 0.004, M['plank'])
                 mm.beam((bx(ax), by(az), Z0 + 0.02), (bx(cx), by(cz), Z0 + 0.02), 0.0008, M['red'])
-            tx, ty = bx(-40), by(150)
+            tx, tz = -40, 150
             for a in (0, 2.1, 4.2):
-                mm.beam((tx + 0.02 * math.cos(a), ty + 0.02 * math.sin(a), Z0), (tx, ty, Z0 + 0.04), 0.0018, M['crane'])
-            mm.cbox(tx, ty, Z0 + 0.04, 0.008, 0.012, 0.01, M['dark'])
+                mm.beam((bx(tx) + 0.02 * math.cos(a), by(tz) + 0.02 * math.sin(a), Z0), (bx(tx), by(tz), Z0 + 0.04), 0.0018, M['crane'])
+            mm.cbox(bx(tx), by(tz), Z0 + 0.04, 0.008, 0.012, 0.01, M['dark'])
+            sp.taken.append((tx, tz, 2.5))
+            for (sx, sz) in ((tx + 4, tz + 1.5), (tx - 1, tz + 5)):    # the surveyors, at the tripod
+                got = sp.put(sx, sz, hl=1.0)
+                if got: person(coll, *W(*got), facing(got[0], got[1], tx, tz) + rng.uniform(-0.3, 0.3), rng, k)
             for (x, z, r) in ((-60, 20, 0.22), (40, -30, 0.18), (95, 50, 0.14), (-20, -80, 0.16)):
-                mound(mm, bx(x), by(z), Z0, r, M)
-            excavator(mv, bx(-20), by(55), Z0, 0.8, M)
-            excavator(mv, bx(70), by(-70), Z0, 2.6, M)
-            dump_truck(mv, bx(-90), by(150), Z0, 0.2, M)
-            dump_truck(mv, bx(60), by(165), Z0, 3.0, M)
-            dump_truck(mv, bx(160), by(40), Z0, 1.6, M, loaded=False)
+                mound(mm, bx(x), by(z), Z0, r, M); sp.taken.append((x, z, r * 85))
+            for (x, z, rot) in ((-20, 55, 0.8), (70, -70, 2.6)):    # excavators, each loading a dump truck beside it
+                got = machine('A_excavator', x, z, rot, 10.9, 4.3)
+                if got: truck(dump_truck, *side_of(got[0], got[1], far_side(got[0], got[1], rot), 4.3, 7.5), rot + math.pi)
+            machine('A_mini_excavator', -105, 95, 2.3, 5.5, 3.1)
+            machine('A_mini_excavator', 110, -15, 4.0, 5.5, 3.1)
+            truck(dump_truck, -90, 168, 0.2)
+            truck(dump_truck, 160, 40, 1.6, loaded=False)
+            truck(dump_truck, 250, 95, 0.35)
+            machine('A_mini_excavator', 290, 60, 2.6, 5.5, 3.1)
         else:
-            vy = bz(-6)
-            mixer_truck(mv, bx(-60), by(172), vy, 0.15, M)
-            mixer_truck(mv, bx(165), by(120), bz(-9), 1.7, M)
-            dump_truck(mv, bx(70), by(176), vy, 3.3, M)
-            if k <= 3: excavator(mv, bx(-165), by(-100), bz(-6), 1.0, M)
-            if k <= 4: concrete_pump(mv, bx(25), by(168), bz(-6), math.pi / 2, M)
-            excavator(mv, bx(118), by(176), bz(-9), 2.4, M)
-            if k >= 4: mixer_truck(mv, bx(-165), by(110), bz(-6), -1.4, M)
-            for i in range(10):
-                x, z = gpt((front, left, right)[i % 3])
-                if i % 3 == 0: beams_stack(mm, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 3.14), M)
-                else: pallet(mm, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 3.14), M, rng)
+            truck(mixer_truck, -60, 196, 0.12)
+            truck(mixer_truck, 172, 150, 1.65)
+            truck(dump_truck, 70, 200, 3.25)
+            if k <= 3: truck(concrete_pump, 140, 202, math.pi / 2, hl=14.5, hw=9.5)   # in stage 4 it would cross the visit
+            truck(mixer_truck, 218, 70, 1.55)
+            truck(dump_truck, 255, 105, 0.3, loaded=k < 4)
+            machine('A_excavator', 292, 60, 2.5, 10.9, 4.3)
+            if k >= 4: truck(mixer_truck, -178, 110, -1.5)
+            if k <= 3: machine('A_excavator', -178, -100, 1.5, 10.9, 4.3)
+            machine('A_excavator', 125, 203, 2.9, 10.9, 4.3)
+            if k in (2, 3): machine('A_mini_excavator', -130, 200, 0.4, 5.5, 3.1)
+            if k >= 3: machine('A_mini_excavator', 178, -110, 1.7, 5.5, 3.1)
+            if k >= 3: machine('A_mini_excavator', 305, 105, 3.6, 5.5, 3.1)
             # scaffolding where the work is
             if k == 3:
-                v = next(q for q in VOLS if q['id'] == 'risalit-front')
                 scaffold(mm, bx(-60), bx(60), by(115.5), by(114), bz(0), bz(28), M, faces='s')
             if k == 4:
                 for vid in ('side-tower-fr', 'side-tower-fl'):
                     v = next(q for q in VOLS if q['id'] == vid)
                     scaffold(mm, bx(v['x0']), bx(v['x1']), by(v['z1']), by(v['z0']), bz(28), bz(56), M, faces='sew' if v['x0'] > 0 else 'sw')
             if k in (4, 5):
-                v = next(q for q in VOLS if q['id'] == 'tower')
                 zt = bz(84) if k == 4 else bz(89.5)
                 zb = bz(48) if k == 4 else bz(70)
                 scaffold(mm, bx(-31), bx(31), by(78), by(18), zb, zt, M, faces='nsew')
+
+        # materials: pallets of blocks, steel, drum mixers with a worker at each, a line of drums
+        for i in range(14 if k >= 2 else 8):
+            zone = (front, yard, left, yard, right)[i % 5]
+            if i % 3 == 0:
+                rot = rng.uniform(0, 3.14)
+                got = sp.anywhere([zone], hl=6.5, hw=1.8, rot=rot)
+                if got: beams_stack(mm, *W(*got), rot, M)
+            else:
+                rot = rng.uniform(0, 3.14)
+                got = sp.anywhere([zone], hl=2.6, rot=rot)
+                if got: pallet(mm, *W(*got), rot, M, rng)
+        for i in range(3 if k >= 2 else 0):
+            rot = rng.uniform(0, 6.28)
+            got = sp.anywhere([(yard, front, yard)[i]], hl=2.7, hw=1.4, rot=rot, level=True)
+            if got:
+                inst('A_mixer', coll, W(*got), rot, A_MACH, a=k, b=k)
+                gx, gz = side_of(got[0], got[1], rot, 1.4, 2.6)
+                w = sp.put(gx, gz, hl=1.2, tries=10)
+                if w: worker(mw, *W(*w), facing(w[0], w[1], got[0], got[1]), M, rng, H=H, pose='shovel')
+        for i in range(7):   # drums along the edge of the yard
+            got = sp.put(200 + i * 5.5, -28 + rng.uniform(0, 1.5), hl=0.9, tries=3)
+            if got: inst('A_barrel', coll, W(*got), rng.uniform(0, 6.28), A_MACH, a=k, b=k)
+        # people: someone watching some of the machines, little groups talking, workers at their jobs
+        zones = (front, yard, left, right, yard) if k >= 2 else (front, ((-125, 125), (-105, 105)), yard, left, right)
+        for (x, z, rot, hl, hw) in machines:
+            if rng.random() < 0.55:
+                gx, gz = side_of(x, z, rot + math.pi, hw, rng.uniform(5, 8))
+                got = sp.put(gx + rng.uniform(-hl, hl) * 0.5, gz, hl=1.0, tries=12)
+                if got: person(coll, *W(*got), facing(got[0], got[1], x, z) + rng.uniform(-0.25, 0.25), rng, k)
+        for g in range({1: 3, 2: 4, 3: 4, 4: 5, 5: 5}[k]):
+            c = sp.anywhere(zones, hl=4.0)
+            if not c: continue
+            sp.taken.pop()                     # the group's own circle: its members take their places instead
+            n = rng.choice((2, 2, 3))
+            a0 = rng.uniform(0, 6.28)
+            for i in range(n):
+                a = a0 + i * 2 * math.pi / n + rng.uniform(-0.3, 0.3)
+                px, pz = c[0] + 2.4 * math.cos(a), c[1] + 2.4 * math.sin(a)
+                got = sp.put(px, pz, hl=0.9, tries=3)
+                if got: person(coll, *W(*got), facing(got[0], got[1], c[0], c[1]) + rng.uniform(-0.35, 0.35), rng, k)
+        for i in range({1: 20, 2: 26, 3: 28, 4: 30, 5: 24}[k]):
+            got = sp.anywhere([zones[i % 5]], hl=1.6)
+            if not got: continue
+            if i % 4 == 3:   # some of the standing people are the scanned worker, looking at the building
+                person(coll, *W(*got), facing(got[0], got[1], 0, 0) + rng.uniform(-0.8, 0.8), rng, k)
+            else:
+                worker(mw, *W(*got), rng.uniform(0, 6.28), M, rng, H=H)
+        if k >= 3:   # on the finished roofs
+            for i in range(14):
+                got = sp.put(rng.uniform(-125, 125), rng.uniform(-108, 108), hl=1.4, tries=6, roof=True)
+                if not got: continue
+                if i % 3 == 0: person(coll, *W(*got), facing(got[0], got[1], 0, 40) + rng.uniform(-0.6, 0.6), rng, k)
+                else: worker(mw, *W(*got), rng.uniform(0, 6.28), M, rng, H=H)
         for o, name in ((mw, 'Workers'), (mv, 'Vehicles'), (mm, 'Materials')):
             if o.v: staged(o.build(f'{name}_S{k}', coll), k, k)
 
@@ -1112,26 +1351,42 @@ def camera_frame():
     fh = Vector((f.x, f.y, 0)).normalized(); rh = Vector((r.x, r.y, 0)).normalized()
     return f, r, u, fh, rh, Vector(CAM_LOC)
 
-def build_photos(M, coll):
-    """The archive photo of each stage hangs from a crane on the right of the frame, square to the camera so it
-    can be read. One crane for all stages; one board per stage, each turned a little differently on its slings."""
+def photo_rig():
+    """Where the photo boards hang (centre), their size, and the foot of the crane that holds them."""
     f, r, u, fh, rh, cam = camera_frame()
     D = 2.25
     halfw = D * 18 / CAM_LENS
     # inside the frame even when a 16:10 or 4:3 screen crops the sides of the 16:9 render
     centre = cam + f * D + r * halfw * 0.47 + u * halfw * 0.5625 * 0.16
+    return centre, halfw, centre + fh * 0.55 + rh * 0.3
+
+def photo_crane_base(): return photo_rig()[2]
+
+def build_photos(M, coll):
+    """The archive photo of each stage hangs from a crane on the right of the frame, square to the camera so it
+    can be read. One crane for all stages; one board per stage, each turned a little differently on its slings."""
+    f, r, u, fh, rh, cam = camera_frame()
+    centre, halfw, base = photo_rig()
     BOXW, BOXH = halfw * 0.52, halfw * 0.5625 * 0.68
     b, t = 0.025, 0.008
     sling = 0.17
     # the crane, behind and to the right of the board, its trolley right above it
     top = centre.z + BOXH / 2 + b + sling
-    base = centre + fh * 0.55 + rh * 0.3
     hook = Vector((centre.x, centre.y))
     d = hook - Vector((base.x, base.y))
-    trolley = 0.72; L = d.length / trolley
+    ang = math.atan2(d.y, d.x)
+    jb = bpy.data.collections['A_crane_top_bare'].get('jib_bottom', 0.5) * A_CRANE
+    lift = -cbounds('A_crane_base')[0].z * A_CRANE
+    jib = top + 0.3                                # underside of the jib
+    crane_model(coll, base.x, base.y, Z0, jib - jb - lift - Z0, ang, 1, 5, top='A_crane_top_bare')
     mb = MB([M['crane']])
-    crane(mb, base.x, base.y, Z0, top + 0.32 - Z0, L, math.atan2(d.y, d.x), M, trolley=trolley, hook_z=top)
-    staged(mb.build('PhotoCrane', coll), 1, 5)
+    tp = Vector((hook.x, hook.y, jib - 0.006))
+    mb.cbox(tp.x, tp.y, tp.z, 0.05, 0.04, 0.014, M['dark'], rot=ang)                       # trolley
+    for side in (-1, 1):
+        q = tp + Vector((-math.sin(ang), math.cos(ang), 0)) * 0.008 * side
+        mb.beam(q, Vector((q.x, q.y, top + 0.022)), 0.0012, M['dark'])                    # hoist ropes
+    mb.cbox(hook.x, hook.y, top + 0.018, 0.026, 0.02, 0.022, M['crane'], rot=ang)         # hook block
+    staged(mb.build('PhotoCrane_Hook', coll), 1, 5)
     face = math.atan2(-fh.x, fh.y)  # turns the board's front (-Y) towards the camera
     for i, fname in enumerate(PHOTOS):
         m, img = photo_mat(f'Photo{i + 1}', f'{ROOT}/Poze Constructie/{fname}')
@@ -1217,7 +1472,8 @@ def setup_render(sc, board):
     pc.dof.use_dof = True; pc.dof.aperture_fstop = 2.8
     pc.dof.focus_distance = (Vector((0.55, -2.55, 0.95)) - Vector((PX + 0.6, PY - 0.7, 0.3))).length
     # close-up of the visit on the crane (stage 4), for a detail image
-    cx, cy = bx(152), by(92)
+    vx, vz = sc.get('visit_at', (152, 92))
+    cx, cy = bx(vx), by(vz)
     d = (Vector((bx(0), by(48))) - Vector((cx, cy))).normalized(); c = Vector((cx, cy)) + d * 0.1
     tgt = Vector((c.x, c.y, bz(50) + 0.04))
     vc = bpy.data.cameras.new('CameraVisit'); vc.lens = 50
