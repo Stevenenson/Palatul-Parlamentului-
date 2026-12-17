@@ -1,0 +1,847 @@
+"""
+"The construction" room: the Palace of the Parliament built in five stages on a construction drawing.
+
+Run inside Blender (MCP execute or Text Editor):
+    exec(open('<project folder>/blender/construction.py').read())
+Then `set_stage(1..5)` shows one stage and `render_stages()` writes the five renders.
+
+The palace volumes are the same as the site's model (`src/three/palace/massing.ts`), at 1:100.
+Site axes: x along the facade, y up, z towards the front. Blender: X = x, Y = -z, Z = y.
+People, vehicles and cranes are drawn about 1.8x larger than the scale, as in a presentation model.
+"""
+import bpy, math, os, random
+from mathutils import Vector
+
+ROOT = os.environ.get('PP_ROOT', os.path.expanduser('~/PP - L'))  # the project folder
+PHOTOS = ['Picture11.jpg', 'Picture14.jpg', 'Picture12.jpg', 'Picture13.jpg', 'Picture10.jpg']
+
+S = 0.01            # 1 m of the palace = 1 cm in the scene (1:100)
+Z0 = 0.004          # top of the drawing sheet
+PX, PY = -1.35, 0.15  # where the palace centre stands on the sheet
+SHEET_W, SHEET_H = 6.8, 4.7
+
+def bx(x): return PX + x * S
+def by(z): return PY - z * S
+def bz(y): return Z0 + (y + 9) * S
+
+# ---------------------------------------------------------------- scene reset
+
+def reset():
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    for c in list(bpy.data.collections): bpy.data.collections.remove(c)
+    for d in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.lights, bpy.data.cameras):
+        for x in list(d): d.remove(x)
+
+# ---------------------------------------------------------------- materials
+
+def bsdf(m):
+    return next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+
+def mat(name, color, rough=0.7, metal=0.0, alpha=1.0):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = bsdf(m)
+    b.inputs['Base Color'].default_value = (*color, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    if alpha < 1:
+        b.inputs['Alpha'].default_value = alpha
+    m.diffuse_color = (*color, alpha)
+    return m
+
+def node_math(nt, op, a, b=None, clamp=False):
+    n = nt.nodes.new('ShaderNodeMath'); n.operation = op; n.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None: continue
+        if isinstance(v, (int, float)): n.inputs[i].default_value = v
+        else: nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+def facade_mat():
+    """White stone with a grid of recessed windows, laid out in world space (bay 6.2 m, floor 6 m)."""
+    m = mat('Facade', (0.86, 0.84, 0.80), 0.75)
+    nt = m.node_tree; b = bsdf(m)
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    pos = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Position'], pos.inputs[0])
+    nor = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Normal'], nor.inputs[0])
+    facing_y = node_math(nt, 'GREATER_THAN', node_math(nt, 'ABSOLUTE', nor.outputs[1]), 0.5)
+    u = node_math(nt, 'ADD', node_math(nt, 'MULTIPLY', pos.outputs[0], facing_y),
+                  node_math(nt, 'MULTIPLY', pos.outputs[1], node_math(nt, 'SUBTRACT', 1.0, facing_y)))
+    fu = node_math(nt, 'FRACT', node_math(nt, 'DIVIDE', u, 0.062))
+    wx = node_math(nt, 'LESS_THAN', node_math(nt, 'ABSOLUTE', node_math(nt, 'SUBTRACT', fu, 0.5)), 0.2)
+    fv = node_math(nt, 'FRACT', node_math(nt, 'DIVIDE', node_math(nt, 'SUBTRACT', pos.outputs[2], Z0 + 0.09), 0.06))
+    wy = node_math(nt, 'MULTIPLY', node_math(nt, 'GREATER_THAN', fv, 0.22), node_math(nt, 'LESS_THAN', fv, 0.78))
+    side = node_math(nt, 'LESS_THAN', node_math(nt, 'ABSOLUTE', nor.outputs[2]), 0.5)
+    mask = node_math(nt, 'MULTIPLY', node_math(nt, 'MULTIPLY', wx, wy), side)
+    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+    nt.links.new(mask, mix.inputs['Factor'])
+    mix.inputs['A'].default_value = (0.86, 0.84, 0.80, 1)
+    mix.inputs['B'].default_value = (0.20, 0.21, 0.23, 1)
+    nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.6
+    bump.inputs['Distance'].default_value = 0.004
+    nt.links.new(node_math(nt, 'SUBTRACT', 1.0, mask), bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+def paper_mat():
+    """Drawing paper with a faint blue grid."""
+    m = mat('Paper', (0.93, 0.93, 0.91), 0.85)
+    nt = m.node_tree; b = bsdf(m)
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    pos = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Position'], pos.inputs[0])
+    def grid(axis, step, width):
+        f = node_math(nt, 'FRACT', node_math(nt, 'DIVIDE', pos.outputs[axis], step))
+        return node_math(nt, 'LESS_THAN', f, width)
+    g = node_math(nt, 'MAXIMUM', grid(0, 0.1, 0.03), grid(1, 0.1, 0.03))
+    g2 = node_math(nt, 'MAXIMUM', grid(0, 0.5, 0.012), grid(1, 0.5, 0.012))
+    gg = node_math(nt, 'MAXIMUM', node_math(nt, 'MULTIPLY', g, 0.35), g2)
+    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+    nt.links.new(node_math(nt, 'MULTIPLY', gg, 0.35), mix.inputs['Factor'])
+    mix.inputs['A'].default_value = (0.93, 0.93, 0.91, 1)
+    mix.inputs['B'].default_value = (0.55, 0.64, 0.75, 1)
+    nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+    return m
+
+def wood_mat():
+    m = mat('Wood', (0.45, 0.28, 0.15), 0.55)
+    nt = m.node_tree; b = bsdf(m)
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.6, 14, 1)
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3.0
+    nz.inputs['Detail'].default_value = 8
+    nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = (0.30, 0.17, 0.08, 1)
+    ramp.color_ramp.elements[1].color = (0.58, 0.38, 0.21, 1)
+    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    return m
+
+def photo_mat(name, path):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree; b = bsdf(m)
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = bpy.data.images.load(path, check_existing=True)
+    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = 0.45
+    return m, tex.image
+
+def make_materials():
+    M = {}
+    M['paper'] = paper_mat()
+    M['ink'] = mat('Ink', (0.10, 0.15, 0.26), 0.9)
+    M['ink_light'] = mat('InkLight', (0.36, 0.45, 0.58), 0.9)
+    M['ghost'] = mat('Ghost', (0.10, 0.28, 0.62), 0.5)
+    M['facade'] = facade_mat()
+    M['stone'] = mat('Stone', (0.80, 0.78, 0.74), 0.8)
+    M['concrete'] = mat('Concrete', (0.58, 0.57, 0.54), 0.9)
+    M['rebar'] = mat('Rebar', (0.30, 0.20, 0.14), 0.6, 0.5)
+    M['crane'] = mat('Crane', (0.85, 0.56, 0.10), 0.45)
+    M['dark'] = mat('Dark', (0.06, 0.06, 0.07), 0.6)
+    M['steel'] = mat('Steel', (0.55, 0.56, 0.58), 0.4, 0.7)
+    M['plank'] = mat('Plank', (0.62, 0.43, 0.24), 0.8)
+    M['vest'] = mat('Vest', (0.95, 0.40, 0.04), 0.6)
+    M['helmet'] = mat('Helmet', (0.95, 0.78, 0.10), 0.4)
+    M['white'] = mat('HelmetWhite', (0.92, 0.92, 0.90), 0.4)
+    M['skin'] = mat('Skin', (0.72, 0.52, 0.40), 0.6)
+    M['cloth'] = mat('Cloth', (0.12, 0.14, 0.19), 0.8)
+    M['rubber'] = mat('Rubber', (0.03, 0.03, 0.03), 0.8)
+    M['truck'] = mat('TruckWhite', (0.88, 0.86, 0.82), 0.4)
+    M['glass'] = mat('Glass', (0.10, 0.13, 0.16), 0.15)
+    M['earth'] = mat('Earth', (0.45, 0.36, 0.27), 0.95)
+    M['wood'] = wood_mat()
+    M['wall'] = mat('Wall', (0.33, 0.33, 0.34), 0.9)
+    M['print'] = mat('PrintWhite', (0.95, 0.95, 0.94), 0.5)
+    M['tape'] = mat('Tape', (0.92, 0.89, 0.78), 0.5)
+    M['ruler'] = mat('Ruler', (0.93, 0.92, 0.88), 0.4)
+    M['red'] = mat('RulerRed', (0.75, 0.12, 0.10), 0.5)
+    M['chrome'] = mat('Chrome', (0.80, 0.80, 0.82), 0.2, 1.0)
+    return M
+
+# ---------------------------------------------------------------- mesh builder
+
+class MB:
+    """Collects boxes, beams, cylinders and flat lines into one mesh."""
+    def __init__(self, mats):
+        self.v, self.f, self.mi, self.mats = [], [], [], list(mats)
+
+    def _m(self, m):
+        if m not in self.mats: self.mats.append(m)
+        return self.mats.index(m)
+
+    def box(self, x0, y0, z0, x1, y1, z1, m, top=None):
+        i = len(self.v); a = self._m(m); t = self._m(top) if top else a
+        self.v += [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                   (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        for fc, mm in (((0, 3, 2, 1), t), ((4, 5, 6, 7), t), ((0, 1, 5, 4), a),
+                       ((1, 2, 6, 5), a), ((2, 3, 7, 6), a), ((3, 0, 4, 7), a)):
+            self.f.append(tuple(i + k for k in fc)); self.mi.append(mm)
+
+    def cbox(self, cx, cy, cz, sx, sy, sz, m, rot=0.0):
+        """Box centred on (cx, cy) standing on cz, turned by rot around Z."""
+        c, s = math.cos(rot), math.sin(rot)
+        i = len(self.v); a = self._m(m)
+        for z in (cz, cz + sz):
+            for px, py in ((-sx / 2, -sy / 2), (sx / 2, -sy / 2), (sx / 2, sy / 2), (-sx / 2, sy / 2)):
+                self.v.append((cx + px * c - py * s, cy + px * s + py * c, z))
+        for fc in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            self.f.append(tuple(i + k for k in fc)); self.mi.append(a)
+
+    def beam(self, p0, p1, t, m):
+        p0, p1 = Vector(p0), Vector(p1); d = p1 - p0
+        if d.length < 1e-7: return
+        dn = d.normalized()
+        up = Vector((0, 0, 1)) if abs(dn.z) < 0.9 else Vector((1, 0, 0))
+        a = dn.cross(up).normalized() * t / 2; b = dn.cross(a).normalized() * t / 2
+        i = len(self.v); mm = self._m(m)
+        for p in (p0, p1):
+            self.v += [tuple(p - a - b), tuple(p + a - b), tuple(p + a + b), tuple(p - a + b)]
+        for fc in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            self.f.append(tuple(i + k for k in fc)); self.mi.append(mm)
+
+    def cyl(self, p0, p1, r, m, n=12, r1=None, cap=True):
+        p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0)
+        dn = d.normalized()
+        up = Vector((0, 0, 1)) if abs(dn.z) < 0.9 else Vector((1, 0, 0))
+        a = dn.cross(up).normalized(); b = dn.cross(a).normalized()
+        r1 = r if r1 is None else r1
+        i = len(self.v); mm = self._m(m)
+        for p, rr in ((p0, r), (p1, r1)):
+            for k in range(n):
+                ang = 2 * math.pi * k / n
+                self.v.append(tuple(p + (a * math.cos(ang) + b * math.sin(ang)) * rr))
+        for k in range(n):
+            k2 = (k + 1) % n
+            self.f.append((i + k, i + k2, i + n + k2, i + n + k)); self.mi.append(mm)
+        if cap:
+            self.f.append(tuple(i + k for k in reversed(range(n)))); self.mi.append(mm)
+            self.f.append(tuple(i + n + k for k in range(n))); self.mi.append(mm)
+
+    def sphere(self, c, r, m, n=10, rings=6, half=False, sz=1.0):
+        i = len(self.v); mm = self._m(m)
+        top = rings // 2 if half else rings
+        for j in range(top + 1):
+            th = math.pi / 2 - math.pi * j / rings
+            for k in range(n):
+                ph = 2 * math.pi * k / n
+                self.v.append((c[0] + r * math.cos(th) * math.cos(ph), c[1] + r * math.cos(th) * math.sin(ph),
+                               c[2] + r * sz * math.sin(th)))
+        for j in range(top):
+            for k in range(n):
+                k2 = (k + 1) % n
+                self.f.append((i + j * n + k, i + (j + 1) * n + k, i + (j + 1) * n + k2, i + j * n + k2))
+                self.mi.append(mm)
+
+    def line(self, p0, p1, w, m, z=Z0 + 0.0004):
+        """Flat ink line on the sheet."""
+        p0, p1 = Vector((p0[0], p0[1])), Vector((p1[0], p1[1])); d = p1 - p0
+        if d.length < 1e-7: return
+        n = Vector((-d.y, d.x)).normalized() * w / 2
+        i = len(self.v); mm = self._m(m)
+        for p in (p0 - n, p1 - n, p1 + n, p0 + n): self.v.append((p.x, p.y, z))
+        self.f.append((i, i + 1, i + 2, i + 3)); self.mi.append(mm)
+
+    def rect(self, x0, y0, x1, y1, w, m, z=Z0 + 0.0004):
+        for a, b in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+            self.line(a, b, w, m, z)
+
+    def circle(self, cx, cy, r, w, m, n=28, z=Z0 + 0.0004):
+        for k in range(n):
+            a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+            self.line((cx + r * math.cos(a0), cy + r * math.sin(a0)), (cx + r * math.cos(a1), cy + r * math.sin(a1)), w, m, z)
+
+    def dashed(self, p0, p1, w, m, dash=0.06, gap=0.025, z=Z0 + 0.0004):
+        p0, p1 = Vector(p0), Vector(p1); L = (p1 - p0).length; d = (p1 - p0).normalized(); t = 0
+        while t < L:
+            self.line(p0 + d * t, p0 + d * min(t + dash, L), w, m, z); t += dash + gap
+
+    def grow(self, start, cx, cy, cz, f):
+        """Scale everything added since `start` by f around (cx, cy, cz)."""
+        for i in range(start, len(self.v)):
+            x, y, z = self.v[i]
+            self.v[i] = (cx + (x - cx) * f, cy + (y - cy) * f, cz + (z - cz) * f)
+
+    def build(self, name, coll, flat=False):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(self.v, [], self.f)
+        for m in self.mats: me.materials.append(m)
+        me.polygons.foreach_set('material_index', self.mi)
+        me.update()
+        o = bpy.data.objects.new(name, me); coll.objects.link(o)
+        return o
+
+# ---------------------------------------------------------------- palace data (from massing.ts)
+
+def V(id, x0, x1, z0, z1, y0, y1): return dict(id=id, x0=x0, x1=x1, z0=z0, z1=z1, y0=y0, y1=y1)
+
+def mx(v, id): return V(id, -v['x1'], -v['x0'], v['z0'], v['z1'], v['y0'], v['y1'])
+def mz(v, id): return V(id, v['x0'], v['x1'], -v['z1'], -v['z0'], v['y0'], v['y1'])
+
+PAV = V('pavilion-fr', 103, 135, 88, 120, 0, 38)
+SIDE = V('side-tower-fr', 70, 94, 72, 103, 28, 56)
+MIDR = V('mid-right', 70, 97, -57, 62, 28, 48)
+TEND = V('tower-end-right', 31, 48, 16.4, 79.6, 48, 86.2)
+
+VOLS = [
+    V('base', -129, 129, -112, 112, 0, 28),
+    V('risalit-front', -50, 50, 112, 115.5, 0, 28),
+    V('risalit-back', -50, 50, -115.5, -112, 0, 28),
+    PAV, mx(PAV, 'pavilion-fl'), mz(PAV, 'pavilion-br'), mz(mx(PAV, 'x'), 'pavilion-bl'),
+    V('mid-front', -97, 97, 62, 100, 28, 48),
+    V('mid-back', -97, 97, -95, -57, 28, 48),
+    MIDR, mx(MIDR, 'mid-left'),
+    V('mid-spine', -48, 48, -57, 62, 28, 48),
+    SIDE, mx(SIDE, 'side-tower-fl'), mz(SIDE, 'side-tower-br'), mz(mx(SIDE, 'x'), 'side-tower-bl'),
+    V('rear-spine', -40, 40, -57, 18, 48, 64),
+    V('tower', -31, 31, 18, 78, 48, 84),
+    TEND, mx(TEND, 'tower-end-left'),
+    V('penthouse', -24, 24, 32, 64, 84, 89.5),
+]
+TERRACES = [(-146, 146, -130, 142, -3, 0), (-158, 158, -141, 164, -6, -3), (-170, 170, -152, 186, -9, -6)]
+
+def schedule(id):
+    """(frame stage, solid stage) for each volume: the stage it is framed in, and the stage it is finished in."""
+    if id.startswith(('base', 'risalit', 'pavilion')): return 2, 3
+    if id.startswith(('mid', 'side')): return 3, 4
+    if id.startswith(('rear', 'tower')): return 4, 5
+    return None, 5
+
+# ---------------------------------------------------------------- stages
+
+STAGES = {}   # object name -> (first stage, last stage)
+
+def staged(o, a, b=5):
+    STAGES[o.name] = (a, b); o['stage_from'] = a; o['stage_to'] = b
+    return o
+
+def set_stage(k):
+    for name, (a, b) in STAGES.items():
+        o = bpy.data.objects.get(name)
+        if o: o.hide_render = o.hide_viewport = not (a <= k <= b)
+    bpy.context.scene['stage'] = k
+
+# ---------------------------------------------------------------- building parts
+
+def solid(mb, v, M):
+    x0, x1 = sorted((bx(v['x0']), bx(v['x1']))); y0, y1 = sorted((by(v['z0']), by(v['z1'])))
+    z0, z1 = bz(v['y0']), bz(v['y1'])
+    plain = v['id'] == 'penthouse'
+    mb.box(x0, y0, z0, x1, y1, z1, M['stone'] if plain else M['facade'], top=M['stone'])
+    c = 0.018  # cornice
+    mb.box(x0 - c / 2, y0 - c / 2, z1 - 0.012, x1 + c / 2, y1 + c / 2, z1 + 0.004, M['stone'])
+
+def frame(mb, v, M, top_y=None, rebar=True):
+    """Concrete skeleton: columns on a 3-bay grid and a slab every 7 m."""
+    x0, x1 = sorted((bx(v['x0']), bx(v['x1']))); y0, y1 = sorted((by(v['z0']), by(v['z1'])))
+    ty = v['y1'] if top_y is None else top_y
+    z0, z1 = bz(v['y0']), bz(ty)
+    step = 0.186
+    nx = max(1, round((x1 - x0) / step)); ny = max(1, round((y1 - y0) / step))
+    col = 0.012
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            x = x0 + (x1 - x0) * i / nx; y = y0 + (y1 - y0) * j / ny
+            x = min(max(x, x0 + col / 2), x1 - col / 2); y = min(max(y, y0 + col / 2), y1 - col / 2)
+            mb.box(x - col / 2, y - col / 2, z0, x + col / 2, y + col / 2, z1, M['concrete'])
+            if rebar:
+                for dx, dy in ((-1, -1), (1, 1), (-1, 1), (1, -1)):
+                    p = (x + dx * col * 0.3, y + dy * col * 0.3)
+                    mb.beam((p[0], p[1], z1), (p[0], p[1], z1 + 0.03), 0.0015, M['rebar'])
+    levels = max(1, int((ty - v['y0']) / 7))
+    for k in range(1, levels + 1):
+        z = z0 + (z1 - z0) * k / levels
+        mb.box(x0, y0, z - 0.006, x1, y1, z, M['concrete'])
+    mb.box(x0, y0, z0, x1, y1, z0 + 0.006, M['concrete'])
+
+def ghost(mb, v, M, t=0.0032):
+    """The volume as a 3D line sketch: its twelve edges."""
+    x0, x1 = sorted((bx(v['x0']), bx(v['x1']))); y0, y1 = sorted((by(v['z0']), by(v['z1'])))
+    z0, z1 = bz(v['y0']), bz(v['y1'])
+    P = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    for k in range(4):
+        a, b = P[k], P[(k + 1) % 4]
+        mb.beam((*a, z0), (*b, z0), t, M['ghost']); mb.beam((*a, z1), (*b, z1), t, M['ghost'])
+        mb.beam((*a, z0), (*a, z1), t, M['ghost'])
+
+def scaffold(mb, x0, x1, y0, y1, z0, z1, M, faces='nsew', off=0.012):
+    """Tube scaffolding with planks, set `off` outside a rectangle (scene units)."""
+    t = 0.0022; sp = 0.034; lv = 0.03
+    x0 -= off; y0 -= off; x1 += off; y1 += off
+    sides = []
+    if 's' in faces: sides.append(((x0, y0), (x1, y0)))
+    if 'e' in faces: sides.append(((x1, y0), (x1, y1)))
+    if 'n' in faces: sides.append(((x1, y1), (x0, y1)))
+    if 'w' in faces: sides.append(((x0, y1), (x0, y0)))
+    nz = max(1, int((z1 - z0) / lv))
+    for (ax, ay), (cx, cy) in sides:
+        L = math.hypot(cx - ax, cy - ay); n = max(1, int(L / sp))
+        for i in range(n + 1):
+            px, py = ax + (cx - ax) * i / n, ay + (cy - ay) * i / n
+            mb.beam((px, py, z0), (px, py, z1 + 0.01), t, M['steel'])
+        for k in range(nz + 1):
+            z = z0 + (z1 - z0) * k / nz
+            mb.beam((ax, ay, z), (cx, cy, z), t, M['steel'])
+            if k > 0:
+                # plank, a little inside the tubes
+                dx, dy = (cx - ax) / L, (cy - ay) / L; nxv, nyv = dy * 0.006, -dx * 0.006
+                mb.beam((ax - nxv, ay - nyv, z + 0.0015), (cx - nxv, cy - nyv, z + 0.0015), 0.006, M['plank'])
+        for i in range(0, n, 2):  # diagonal braces
+            px, py = ax + (cx - ax) * i / n, ay + (cy - ay) * i / n
+            qx, qy = ax + (cx - ax) * (i + 1) / n, ay + (cy - ay) * (i + 1) / n
+            for k in range(0, nz, 2):
+                za, zb2 = z0 + (z1 - z0) * k / nz, z0 + (z1 - z0) * (k + 1) / nz
+                mb.beam((px, py, za), (qx, qy, zb2), t * 0.8, M['steel'])
+
+def crane(mb, x, y, zb, h, L, ang, M, trolley=0.6, hook_z=None):
+    """Tower crane: lattice mast, jib with a triangular section, counter-jib, cab and hook."""
+    a = 0.028; t = 0.0035; tb = 0.0022
+    Y, D = M['crane'], M['dark']
+    mb.box(x - a, y - a, zb, x + a, y + a, zb + 0.012, M['concrete'])
+    C = [(x - a / 2, y - a / 2), (x + a / 2, y - a / 2), (x + a / 2, y + a / 2), (x - a / 2, y + a / 2)]
+    zt = zb + h
+    for c in C: mb.beam((*c, zb), (*c, zt), t, Y)
+    n = int(h / a)
+    for k in range(n):
+        z = zb + h * k / n; z2 = zb + h * (k + 1) / n
+        for i in range(4):
+            p, q = C[i], C[(i + 1) % 4]
+            mb.beam((*p, z), (*q, z), tb, Y)
+            if (k + i) % 2: mb.beam((*p, z), (*q, z2), tb, Y)
+            else: mb.beam((*q, z), (*p, z2), tb, Y)
+    # slewing platform, cab
+    mb.box(x - a * 0.8, y - a * 0.8, zt, x + a * 0.8, y + a * 0.8, zt + 0.008, Y)
+    ux, uy = math.cos(ang), math.sin(ang); px_, py_ = -uy, ux
+    cab = (x + px_ * a * 0.9, y + py_ * a * 0.9)
+    mb.cbox(cab[0], cab[1], zt - 0.004, 0.022, 0.02, 0.02, Y, rot=ang)
+    mb.cbox(cab[0] + ux * 0.006, cab[1] + uy * 0.006, zt + 0.003, 0.012, 0.021, 0.011, M['glass'], rot=ang)
+    # jib
+    w = 0.022; zj = zt + 0.008
+    def P(s, side, up): return (x + ux * s + px_ * side, y + uy * s + py_ * side, zj + up)
+    seg = 0.03; nj = int(L / seg)
+    for side in (-w / 2, w / 2): mb.beam(P(0, side, 0), P(L, side * 0.6, 0), t, Y)
+    mb.beam(P(0, 0, w), P(L, 0, w * 0.5), t, Y)
+    for k in range(nj + 1):
+        s = L * k / nj; f = 1 - 0.4 * k / nj
+        mb.beam(P(s, -w / 2 * f, 0), P(s, w / 2 * f, 0), tb, Y)
+        if k < nj:
+            s2 = L * (k + 1) / nj
+            for side in (-w / 2, w / 2): mb.beam(P(s, side * f, 0), P(s2, 0, w * (1 - 0.5 * (k + 1) / nj)), tb, Y)
+    # counter-jib with ballast
+    Lc = L * 0.32
+    for side in (-w / 2, w / 2): mb.beam(P(0, side, 0), P(-Lc, side, 0), t, Y)
+    for k in range(6):
+        s = -Lc * k / 5; mb.beam(P(s, -w / 2, 0), P(s, w / 2, 0), tb, Y)
+    bxp = P(-Lc + 0.02, 0, -0.03)
+    mb.cbox(bxp[0], bxp[1], bxp[2], 0.04, 0.03, 0.03, M['concrete'], rot=ang)
+    # A-frame peak and ties
+    apex = (x, y, zt + 0.1)
+    for c in C: mb.beam((*c, zt + 0.008), apex, tb, Y)
+    mb.beam(apex, P(L * 0.62, 0, w * 0.7), 0.0012, D)
+    mb.beam(apex, P(-Lc, 0, 0), 0.0012, D)
+    # trolley, cable, hook
+    tp = P(L * trolley, 0, -0.004)
+    mb.cbox(tp[0], tp[1], tp[2] - 0.004, 0.012, 0.016, 0.006, D, rot=ang)
+    hz = hook_z if hook_z is not None else zb + h * 0.5
+    mb.beam(tp, (tp[0], tp[1], hz + 0.01), 0.0009, D)
+    mb.cbox(tp[0], tp[1], hz, 0.008, 0.008, 0.01, Y, rot=ang)
+
+def worker(mb, x, y, z, rot, M, rng, H=0.068):
+    """A standing worker: trousers, orange vest, arms, head, helmet."""
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy): return (x + dx * c - dy * s, y + dx * s + dy * c)
+    leg = H * 0.46; body = H * 0.30; w = H * 0.30
+    step = rng.uniform(-1, 1) * H * 0.07
+    for side in (-1, 1):
+        lx, ly = at(side * w * 0.22 + 0, step * side)
+        mb.cbox(lx, ly, z, w * 0.36, w * 0.4, leg, M['cloth'], rot)
+    bxy = at(0, 0)
+    mb.cbox(bxy[0], bxy[1], z + leg, w, w * 0.55, body, M['vest'], rot)
+    for side in (-1, 1):
+        ax, ay = at(side * w * 0.62, 0)
+        mb.cbox(ax, ay, z + leg + body * 0.15, w * 0.24, w * 0.3, body * 0.85, M['vest'] if rng.random() < 0.5 else M['cloth'], rot)
+    hz = z + leg + body + H * 0.09
+    mb.sphere((bxy[0], bxy[1], hz), H * 0.085, M['skin'], n=8, rings=6)
+    mb.sphere((bxy[0], bxy[1], hz + H * 0.03), H * 0.1, M['helmet'] if rng.random() < 0.6 else M['white'], n=8, rings=6, half=True, sz=0.8)
+
+def mixer_truck(mb, x, y, z, rot, M, VEH=1.6):
+    s0 = len(mb.v)
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
+    L, W = 0.16, 0.05
+    p = at(0, 0); mb.cbox(p[0], p[1], z + 0.012, L, W * 0.9, 0.008, M['dark'], rot)
+    p = at(L * 0.38, 0); mb.cbox(p[0], p[1], z + 0.018, 0.04, W, 0.04, M['truck'], rot)
+    p = at(L * 0.45, 0); mb.cbox(p[0], p[1], z + 0.04, 0.012, W * 0.92, 0.014, M['glass'], rot)
+    mb.cyl(at(L * 0.25, 0, 0.042), at(-L * 0.42, 0, 0.055), 0.024, M['white'], n=14, r1=0.016)
+    for dx in (L * 0.36, -L * 0.15, -L * 0.32):
+        for side in (-1, 1):
+            mb.cyl(at(dx, side * W * 0.45, 0.012), at(dx, side * W * 0.62, 0.012), 0.012, M['rubber'], n=10)
+    mb.grow(s0, x, y, z, VEH)
+
+def dump_truck(mb, x, y, z, rot, M, VEH=1.6, loaded=True):
+    s0 = len(mb.v)
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
+    L, W = 0.15, 0.05
+    p = at(0, 0); mb.cbox(p[0], p[1], z + 0.012, L, W * 0.9, 0.008, M['dark'], rot)
+    p = at(L * 0.38, 0); mb.cbox(p[0], p[1], z + 0.018, 0.038, W, 0.038, M['crane'], rot)
+    p = at(L * 0.45, 0); mb.cbox(p[0], p[1], z + 0.038, 0.01, W * 0.92, 0.013, M['glass'], rot)
+    p = at(-L * 0.12, 0); mb.cbox(p[0], p[1], z + 0.02, 0.095, W, 0.03, M['crane'], rot)
+    if loaded:
+        q = at(-L * 0.12, 0, 0.05); mb.sphere(q, 0.035, M['earth'], n=10, rings=6, half=True, sz=0.35)
+    for dx in (L * 0.36, -L * 0.2, -L * 0.36):
+        for side in (-1, 1):
+            mb.cyl(at(dx, side * W * 0.45, 0.012), at(dx, side * W * 0.62, 0.012), 0.012, M['rubber'], n=10)
+    mb.grow(s0, x, y, z, VEH)
+
+def excavator(mb, x, y, z, rot, M, VEH=1.6):
+    s0 = len(mb.v)
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
+    for side in (-1, 1):
+        p = at(0, side * 0.022); mb.cbox(p[0], p[1], z, 0.09, 0.016, 0.016, M['dark'], rot)
+    p = at(-0.005, 0); mb.cbox(p[0], p[1], z + 0.016, 0.07, 0.052, 0.024, M['crane'], rot)
+    p = at(0.012, 0.012); mb.cbox(p[0], p[1], z + 0.04, 0.026, 0.024, 0.026, M['crane'], rot)
+    p = at(0.019, 0.012); mb.cbox(p[0], p[1], z + 0.046, 0.014, 0.025, 0.016, M['glass'], rot)
+    a0 = at(0.03, -0.01, 0.035); a1 = at(0.09, -0.01, 0.08); a2 = at(0.13, -0.01, 0.02)
+    mb.beam(a0, a1, 0.01, M['crane']); mb.beam(a1, a2, 0.008, M['crane'])
+    mb.cbox(a2[0], a2[1], z, 0.02, 0.026, 0.018, M['dark'], rot)
+    mb.grow(s0, x, y, z, VEH)
+
+def pallet(mb, x, y, z, rot, M, rng):
+    s0 = len(mb.v)
+    mb.cbox(x, y, z, 0.04, 0.03, 0.005, M['plank'], rot)
+    mb.cbox(x, y, z + 0.005, 0.036, 0.026, 0.012 + rng.random() * 0.014, M['concrete'], rot)
+    mb.grow(s0, x, y, z, 1.5)
+
+def beams_stack(mb, x, y, z, rot, M):
+    c, s = math.cos(rot), math.sin(rot)
+    for k in range(3):
+        for i in range(3 - k):
+            dy = (i - (2 - k) / 2) * 0.006
+            p0 = (x - 0.06 * c - dy * s, y - 0.06 * s + dy * c, z + 0.003 + k * 0.0055)
+            p1 = (x + 0.06 * c - dy * s, y + 0.06 * s + dy * c, z + 0.003 + k * 0.0055)
+            mb.beam(p0, p1, 0.005, M['rebar'] if k == 0 else M['steel'])
+
+def mound(mb, x, y, z, r, M):
+    mb.sphere((x, y, z), r, M['earth'], n=14, rings=8, half=True, sz=0.4)
+
+# ---------------------------------------------------------------- ground height (scene units)
+
+def ground_y(x, z, stage):
+    """Height (site metres) of the ground at a site point."""
+    if stage >= 2:
+        for x0, x1, z0, z1, y0, y1 in TERRACES:
+            if x0 <= x <= x1 and z0 <= z <= z1: return y1
+    return -9
+
+def in_building(x, z, pad=6):
+    if -129 - pad < x < 129 + pad and -116 - pad < z < 116 + pad: return True
+    if 103 - pad < abs(x) < 135 + pad and 88 - pad < abs(z) < 120 + pad: return True
+    return False
+
+# ---------------------------------------------------------------- the scene
+
+def build():
+    reset()
+    sc = bpy.context.scene
+    M = make_materials()
+    root = bpy.data.collections.new('Construction'); sc.collection.children.link(root)
+    def coll(name):
+        c = bpy.data.collections.new(name); root.children.link(c); return c
+    C_desk, C_draw, C_pal, C_site, C_ph = coll('Desk'), coll('Drawing'), coll('Palace'), coll('Site'), coll('Photos')
+    rng = random.Random(1984)
+
+    # desk, wall, sheet
+    mb = MB([M['wood']]); mb.box(-7, -5, -0.08, 7, 5, 0, M['wood']); mb.build('Desk', C_desk)
+    mb = MB([M['wall']]); mb.box(-12, 5.2, -2, 12, 5.4, 9, M['wall']); mb.build('Wall', C_desk)
+    mb = MB([M['paper']]); mb.box(-SHEET_W / 2, -SHEET_H / 2, 0, SHEET_W / 2, SHEET_H / 2, Z0, M['paper'])
+    mb.build('Sheet', C_draw)
+
+    # rolled drawings, scale ruler, pen, lamp
+    mb = MB([M['paper']])
+    mb.cyl((-3.9, 1.2, 0.16), (-2.6, 3.1, 0.16), 0.16, M['paper'], n=32)
+    mb.cyl((-4.3, 0.6, 0.11), (-3.4, 2.4, 0.11), 0.11, M['paper'], n=28)
+    mb.build('Rolls', C_desk)
+    mb = MB([M['ruler']])
+    r0, r1 = Vector((1.2, -2.85, 0)), Vector((3.9, -1.55, 0)); d = (r1 - r0).normalized(); n = Vector((-d.y, d.x, 0))
+    h = 0.11
+    pts = [r0 + n * h, r0 - n * h, r0 + Vector((0, 0, h * 1.5))]
+    i = len(mb.v)
+    for p in pts: mb.v.append(tuple(p))
+    for p in pts: mb.v.append(tuple(p + (r1 - r0)))
+    mi = mb._m(M['ruler'])
+    for fc in ((0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)):
+        mb.f.append(tuple(i + k for k in fc)); mb.mi.append(mi)
+    mb.beam(r0 + n * h * 0.45 + Vector((0, 0, h * 0.8)), r1 + n * h * 0.45 + Vector((0, 0, h * 0.8)), 0.02, M['red'])
+    mb.build('Ruler', C_desk)
+    mb = MB([M['dark']])
+    mb.cyl((-3.2, -2.9, 0.035), (-1.6, -2.35, 0.035), 0.035, M['dark'], n=16)
+    mb.cyl((-1.6, -2.35, 0.035), (-1.45, -2.3, 0.035), 0.035, M['chrome'], n=16, r1=0.008)
+    mb.build('Pen', C_desk)
+    mb = MB([M['dark']])
+    mb.cyl((4.6, 2.6, 0), (4.6, 2.6, 0.06), 0.55, M['dark'], n=40)
+    mb.cyl((4.6, 2.6, 0.06), (4.6, 2.6, 6), 0.05, M['dark'], n=16)
+    mb.build('Lamp', C_desk)
+
+    draw_sheet(M, C_draw)
+
+    # palace: ghost lines, frames, finished volumes, per stage
+    for k in range(1, 6):
+        mbs, mbf, mbg = MB([M['facade']]), MB([M['concrete']]), MB([M['ghost']])
+        for v in VOLS:
+            f, s = schedule(v['id'])
+            if k >= s: solid(mbs, v, M)
+            elif f and k == f:
+                top = v['y0'] + (v['y1'] - v['y0']) * (0.55 if k == 2 else 1.0)
+                frame(mbf, v, M, top_y=top)
+                ghost(mbg, v, M)
+            else: ghost(mbg, v, M)
+        # terraces
+        for (x0, x1, z0, z1, y0, y1) in TERRACES:
+            if k >= 2: mbs.box(bx(x0), by(z1), bz(y0), bx(x1), by(z0), bz(y1), M['stone'])
+            else: ghost(mbg, V('t', x0, x1, z0, z1, y0, y1), M, t=0.0012)
+        # portico
+        P = dict(columns=8, spacing=7.2, r=1.15, h=20.6, z=120.4)
+        if k >= 5:
+            for i in range(8):
+                xx = (i - 3.5) * 7.2
+                mbs.cyl((bx(xx), by(120.4), bz(0)), (bx(xx), by(120.4), bz(20.6)), 0.0115, M['stone'], n=12)
+            mbs.box(bx(-30.5), by(122.4), bz(20.6), bx(30.5), by(115.5), bz(24.6), M['stone'])
+            for st in range(5):
+                mbs.box(bx(-33), by(126 - st * 2), bz(0), bx(33), by(115.5), bz(0.42 * (st + 1)), M['stone'])
+        for o in (mbs.build(f'Palace_S{k}', C_pal), mbf.build(f'Frame_S{k}', C_pal), mbg.build(f'Sketch_S{k}', C_pal)):
+            staged(o, k, k)
+
+    build_site(M, C_site, rng)
+    build_photos(M, C_ph)
+    setup_render(sc)
+    set_stage(5)
+    print('built', len(STAGES), 'staged objects')
+
+def draw_sheet(M, coll):
+    """The drawing on the sheet: frame, axes, plan, front elevation, title block."""
+    mb = MB([M['ink']]); ml = MB([M['ink_light']])
+    W2, H2 = SHEET_W / 2, SHEET_H / 2
+    mb.rect(-W2 + 0.12, -H2 + 0.12, W2 - 0.12, H2 - 0.12, 0.012, M['ink'])
+    mb.rect(-W2 + 0.16, -H2 + 0.16, W2 - 0.16, H2 - 0.16, 0.004, M['ink'])
+    # axes over the plan
+    labels = 'ABCDEFGH'
+    for i, xx in enumerate(range(-150, 151, 50)):
+        ml.dashed((bx(xx), by(200)), (bx(xx), by(-175)), 0.0035, M['ink_light'], dash=0.08, gap=0.02)
+        mb.circle(bx(xx), by(212), 0.05, 0.005, M['ink'])
+        text(coll, str(i + 1), bx(xx), by(212) - 0.022, 0.06, M['ink'], align='CENTER')
+    for j, zz in enumerate(range(-150, 151, 50)):
+        ml.dashed((bx(-182), by(zz)), (bx(180), by(zz)), 0.0035, M['ink_light'], dash=0.08, gap=0.02)
+        mb.circle(bx(-196), by(zz), 0.05, 0.005, M['ink'])
+        text(coll, labels[j], bx(-196), by(zz) - 0.022, 0.06, M['ink'], align='CENTER')
+    # plan of all volumes and terraces
+    for v in VOLS:
+        mb.rect(bx(v['x0']), by(v['z0']), bx(v['x1']), by(v['z1']), 0.006, M['ink'])
+    for (x0, x1, z0, z1, y0, y1) in TERRACES:
+        mb.rect(bx(x0), by(z0), bx(x1), by(z1), 0.004, M['ink'])
+    # dimension chains with ticks
+    for xx in range(-170, 171, 34):
+        ml.line((bx(xx), by(-170) + 0.03), (bx(xx), by(-170) - 0.03), 0.004, M['ink_light'])
+    ml.line((bx(-170), by(-170)), (bx(170), by(-170)), 0.004, M['ink_light'])
+    text(coll, 'PLAN GENERAL', bx(-170), by(-190) - 0.06, 0.09, M['ink'])
+
+    # front elevation, upper right
+    ex, ey, es = 1.95, 1.05, 0.0052
+    def E(x, y): return (ex + x * es, ey + (y + 9) * es)
+    for v in VOLS:
+        a, b = E(v['x0'], v['y0']), E(v['x1'], v['y1'])
+        mb.rect(a[0], a[1], b[0], b[1], 0.004, M['ink'])
+    for (x0, x1, z0, z1, y0, y1) in TERRACES:
+        a, b = E(x0, y0), E(x1, y1); mb.rect(a[0], a[1], b[0], b[1], 0.003, M['ink'])
+    for vid, ys in (('base', range(2, 26, 6)), ('mid-front', range(30, 46, 6)), ('tower', range(50, 82, 6))):
+        v = next(q for q in VOLS if q['id'] == vid)
+        xx = v['x0'] + 2.5
+        while xx < v['x1'] - 4:
+            for yy in ys:
+                a, b = E(xx, yy), E(xx + 2.6, yy + 3.6)
+                ml.rect(a[0], a[1], b[0], b[1], 0.0022, M['ink_light'])
+            xx += 6.2
+    ml.line(E(-185, -9), E(185, -9), 0.006, M['ink'])
+    text(coll, 'FAȚADA PRINCIPALĂ', ex - 0.75, ey - 0.16, 0.08, M['ink'])
+
+    # title block, lower right corner
+    x0, y0, x1, y1 = W2 - 1.9, -H2 + 0.16, W2 - 0.16, -H2 + 0.62
+    mb.rect(x0, y0, x1, y1, 0.008, M['ink'])
+    mb.line((x0, y0 + 0.24), (x1, y0 + 0.24), 0.004, M['ink'])
+    mb.line((x0 + 1.15, y0), (x0 + 1.15, y0 + 0.24), 0.004, M['ink'])
+    text(coll, 'PALATUL PARLAMENTULUI', x0 + 0.08, y0 + 0.31, 0.1, M['ink'])
+    text(coll, 'ȘANTIERUL — ETAPELE CONSTRUCȚIEI', x0 + 0.08, y0 + 0.13, 0.05, M['ink'])
+    text(coll, 'BUCUREȘTI', x0 + 1.22, y0 + 0.13, 0.05, M['ink'])
+    text(coll, 'PLANȘA', x0 + 0.08, y0 + 0.04, 0.04, M['ink_light'])
+    # north arrow
+    mb.circle(-W2 + 0.55, H2 - 0.55, 0.16, 0.006, M['ink'])
+    mb.line((-W2 + 0.55, H2 - 0.75), (-W2 + 0.55, H2 - 0.33), 0.008, M['ink'])
+    text(coll, 'N', -W2 + 0.55, H2 - 0.3, 0.08, M['ink'], align='CENTER')
+    mb.build('Ink', coll); ml.build('InkLight', coll)
+
+def text(coll, body, x, y, size, m, align='LEFT', rot=0.0):
+    cu = bpy.data.curves.new('T', 'FONT'); cu.body = body; cu.size = size; cu.align_x = align
+    o = bpy.data.objects.new('Text', cu); o.location = (x, y, Z0 + 0.0005); o.rotation_euler[2] = rot
+    cu.materials.append(m); coll.objects.link(o)
+    return o
+
+def build_site(M, coll, rng):
+    """Cranes, workers, vehicles and materials for each stage."""
+    # cranes: site x, site z, jib angle (deg), jib length, height by stage
+    CRANES = [
+        (-152, 35, 10, 0.8, {2: 0.5, 3: 0.72, 4: 1.0, 5: 1.05}),
+        (150, -30, 200, 0.75, {2: 0.45, 3: 0.68, 4: 0.95}),
+        (10, -128, 70, 0.9, {3: 0.75, 4: 1.25, 5: 1.25}),
+        (-95, -135, 120, 0.7, {3: 0.6, 4: 0.8, 5: 0.8}),
+        (152, 92, 150, 0.7, {4: 0.72}),
+    ]
+    for k in range(1, 6):
+        mb = MB([M['crane']])
+        for (x, z, ang, L, hs) in CRANES:
+            if k not in hs: continue
+            a = math.radians(ang + k * 17)
+            crane(mb, bx(x), by(z), Z0, hs[k], L, a, M, trolley=0.45 + 0.08 * k % 0.4)
+        if mb.v: staged(mb.build(f'Cranes_S{k}', coll), k, k)
+
+        # workers, vehicles, materials
+        mw = MB([M['vest']]); mv = MB([M['crane']]); mm = MB([M['plank']])
+        def gpt(zone):
+            for _ in range(200):
+                x = rng.uniform(*zone[0]); z = rng.uniform(*zone[1])
+                if not in_building(x, z, pad=4 if k >= 2 else -200): return x, z
+            return x, z
+        front = ((-160, 160), (125, 200)); left = ((-185, -138), (-140, 150)); right = ((138, 185), (-140, 150))
+        n_workers = {1: 22, 2: 34, 3: 38, 4: 40, 5: 34}[k]
+        for i in range(n_workers):
+            zone = (front, front, left, right)[i % 4]
+            x, z = gpt(zone)
+            worker(mw, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 6.28), M, rng)
+        # workers on the building: on the roof of the base and on the slabs
+        if k >= 3:
+            for i in range(12):
+                x = rng.uniform(-120, 120); z = rng.uniform(62, 108)
+                y = 28 if k == 3 else 48 if abs(x) < 97 else 28
+                worker(mw, bx(x), by(z), bz(y), rng.uniform(0, 6.28), M, rng)
+        if k == 1:
+            # setting out: stakes and string along the base outline, survey tripod, earthworks
+            pts = [(-129, 112), (129, 112), (129, -112), (-129, -112)]
+            for i in range(4):
+                (ax, az), (cx, cz) = pts[i], pts[(i + 1) % 4]
+                for t in range(0, 11):
+                    xx, zz = ax + (cx - ax) * t / 10, az + (cz - az) * t / 10
+                    mm.beam((bx(xx), by(zz), Z0), (bx(xx), by(zz), Z0 + 0.025), 0.004, M['plank'])
+                mm.beam((bx(ax), by(az), Z0 + 0.02), (bx(cx), by(cz), Z0 + 0.02), 0.0008, M['red'])
+            tx, ty = bx(-40), by(150)
+            for a in (0, 2.1, 4.2):
+                mm.beam((tx + 0.02 * math.cos(a), ty + 0.02 * math.sin(a), Z0), (tx, ty, Z0 + 0.04), 0.0018, M['crane'])
+            mm.cbox(tx, ty, Z0 + 0.04, 0.008, 0.012, 0.01, M['dark'])
+            for (x, z, r) in ((-60, 20, 0.22), (40, -30, 0.18), (95, 50, 0.14), (-20, -80, 0.16)):
+                mound(mm, bx(x), by(z), Z0, r, M)
+            excavator(mv, bx(-20), by(55), Z0, 0.8, M)
+            excavator(mv, bx(70), by(-70), Z0, 2.6, M)
+            dump_truck(mv, bx(-90), by(150), Z0, 0.2, M)
+            dump_truck(mv, bx(60), by(165), Z0, 3.0, M)
+            dump_truck(mv, bx(160), by(40), Z0, 1.6, M, loaded=False)
+        else:
+            vy = bz(-6)
+            mixer_truck(mv, bx(-60), by(172), vy, 0.15, M)
+            mixer_truck(mv, bx(165), by(120), bz(-9), 1.7, M)
+            dump_truck(mv, bx(70), by(176), vy, 3.3, M)
+            if k <= 3: excavator(mv, bx(-165), by(-100), bz(-6), 1.0, M)
+            if k >= 4: mixer_truck(mv, bx(-165), by(110), bz(-6), -1.4, M)
+            for i in range(10):
+                x, z = gpt((front, left, right)[i % 3])
+                if i % 3 == 0: beams_stack(mm, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 3.14), M)
+                else: pallet(mm, bx(x), by(z), bz(ground_y(x, z, k)), rng.uniform(0, 3.14), M, rng)
+            # scaffolding where the work is
+            if k == 3:
+                v = next(q for q in VOLS if q['id'] == 'risalit-front')
+                scaffold(mm, bx(-60), bx(60), by(115.5), by(114), bz(0), bz(28), M, faces='s')
+            if k == 4:
+                for vid in ('side-tower-fr', 'side-tower-fl'):
+                    v = next(q for q in VOLS if q['id'] == vid)
+                    scaffold(mm, bx(v['x0']), bx(v['x1']), by(v['z1']), by(v['z0']), bz(28), bz(56), M, faces='sew' if v['x0'] > 0 else 'sw')
+            if k in (4, 5):
+                v = next(q for q in VOLS if q['id'] == 'tower')
+                zt = bz(84) if k == 4 else bz(89.5)
+                zb = bz(48) if k == 4 else bz(70)
+                scaffold(mm, bx(-31), bx(31), by(78), by(18), zb, zt, M, faces='nsew')
+        for o, name in ((mw, 'Workers'), (mv, 'Vehicles'), (mm, 'Materials')):
+            if o.v: staged(o.build(f'{name}_S{k}', coll), k, k)
+
+def build_photos(M, coll):
+    """The five archive photos as prints on the sheet. In stage k print k lies on top in the same spot;
+    the earlier prints peek out from under it, fanned up and to the left."""
+    HX, HY, HR = 1.8, -0.5, -1.5          # where the current print lies
+    BOXW, BOXH = 2.0, 1.3                # the largest a print may be
+    for i, fname in enumerate(PHOTOS):
+        m, img = photo_mat(f'Photo{i + 1}', f'{ROOT}/Poze Constructie/{fname}')
+        w, h = img.size
+        W = min(BOXW, BOXH * w / h); H = W * h / w
+        for k in range(i + 1, 6):
+            back = k - (i + 1)            # 0 = on top
+            if back > 2: continue
+            z = Z0 + 0.002 + (5 - back) * 0.0015
+            b = 0.05
+            mb = MB([M['print']])
+            mb.cbox(0, 0, z, W + b * 2, H + b * 2, 0.0006, M['print'])
+            q = len(mb.v); mi = mb._m(m)
+            mb.v += [(-W / 2, -H / 2, z + 0.0007), (W / 2, -H / 2, z + 0.0007), (W / 2, H / 2, z + 0.0007), (-W / 2, H / 2, z + 0.0007)]
+            mb.f.append((q, q + 1, q + 2, q + 3)); mb.mi.append(mi)
+            if back == 0:
+                for sx in (-1, 1):
+                    mb.cbox(sx * W / 2, H / 2 + b, z + 0.0008, 0.22, 0.07, 0.0004, M['tape'], rot=sx * 0.6)
+            o = mb.build(f'Print_{i + 1}_S{k}', coll)
+            uv = o.data.uv_layers.new()
+            for poly in o.data.polygons:
+                for li in poly.loop_indices:
+                    vtx = o.data.vertices[o.data.loops[li].vertex_index].co
+                    uv.data[li].uv = (vtx.x / W + 0.5, vtx.y / H + 0.5)
+            o.location = (HX - 0.09 * back, HY + 0.1 * back, 0)
+            o.rotation_euler[2] = math.radians(HR + 4 * back * (1 if back % 2 else -1))
+            staged(o, k, k)
+
+def setup_render(sc):
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+    try:
+        sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
+    except Exception as e: print('colour', e)
+    for attr, val in (('use_shadows', True), ('use_raytracing', True), ('use_gtao', True)):
+        try: setattr(sc.eevee, attr, val)
+        except Exception: pass
+    w = sc.world or bpy.data.worlds.new('World'); sc.world = w; w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND')
+    bg.inputs['Color'].default_value = (0.20, 0.20, 0.21, 1); bg.inputs['Strength'].default_value = 0.25
+    def light(name, kind, loc, energy, size, color=(1, 1, 1), rot=None):
+        L = bpy.data.lights.new(name, kind); L.energy = energy; L.color = color
+        if kind == 'AREA': L.size = size
+        o = bpy.data.objects.new(name, L); o.location = loc; sc.collection.objects.link(o)
+        d = Vector((0, 0, 0)) - Vector(loc)
+        o.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        return o
+    sun = light('Sun', 'SUN', (-5, -3, 6), 0, 0, (1.0, 0.92, 0.82))
+    sun.data.energy = 3.2; sun.data.angle = math.radians(4)
+    light('Fill', 'AREA', (6, -6, 4), 350, 8, (0.85, 0.9, 1.0))
+    light('Rim', 'AREA', (2, 7, 6), 500, 4, (1.0, 0.95, 0.9))
+    cam = bpy.data.cameras.new('Camera'); cam.lens = 50
+    co = bpy.data.objects.new('Camera', cam); sc.collection.objects.link(co); sc.camera = co
+    aim(co, (-0.25, -6.5, 4.0), (0.05, -0.1, 0.15)); cam.lens = 36
+
+def aim(co, loc, target):
+    co.location = loc
+    co.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+
+def render_stages(out=f'{ROOT}/blender/renders', prefix='stage'):
+    import os; os.makedirs(out, exist_ok=True)
+    sc = bpy.context.scene
+    for k in range(1, 6):
+        set_stage(k)
+        sc.render.filepath = f'{out}/{prefix}-{k}.png'
+        bpy.ops.render.render(write_still=True)
+    print('rendered to', out)
+
+if __name__ == '__main__' or True:
+    build()
