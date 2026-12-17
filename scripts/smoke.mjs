@@ -186,7 +186,10 @@ try {
     expect((await text('#demolarile .recording__count')) === 'The board', '← from photo 1 does not show the whole board')
     expect((await page.locator('#demolarile .icon-btn[aria-label="Open the photo full size"]').count()) === 0, 'the board has a full size')
     // Without the room's labels, the photos carry no "Source to be added" line.
-    expect(!(await page.evaluate(() => document.body.textContent.includes('Source to be added'))), 'a pending source is shown')
+    expect(
+      !(await page.evaluate(() => document.getElementById('demolarile').textContent.includes('Source to be added'))),
+      'a pending source is shown',
+    )
   })
 
   await check('on the whole board, the discs and a click on a photo lead to it; a second click opens it full size', async () => {
@@ -428,6 +431,31 @@ try {
     await page.waitForFunction((y) => window.__tour.live.flightTo === null && Math.abs(window.scrollY - y) < 2, anchors[TODAY], {
       timeout: 15000,
     })
+  })
+
+  await check('the construction room grows while the page scrolls; its steps and ← → move between stages', async () => {
+    const i = sections.indexOf('constructia')
+    const step = () => page.evaluate(() => document.querySelector('#constructia .site__step span').textContent.trim())
+    const reach = (n) =>
+      page.waitForFunction((label) => document.querySelector('#constructia .site__step span').textContent.includes(label), `Stage ${n} of`, {
+        timeout: 8000,
+      })
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[i])
+    await waitForCamera(page)
+    expect((await step()) === 'Stage 1 of 5', `the room opens on „${await step()}”`)
+    await page.evaluate(() => {
+      const el = document.getElementById('constructia')
+      window.scrollTo(0, window.scrollY + (el.getBoundingClientRect().height - window.innerHeight) * 0.5)
+    })
+    await reach(3)
+    const t = await page.evaluate(() => window.__tour.live.tTarget)
+    expect(Math.abs(t - i) < 0.01, `the tour left the room while it scrolled (t=${t})`)
+    await page.click('#constructia .site__steps li:nth-child(5) button')
+    await reach(5)
+    await page.evaluate(() => document.activeElement.blur())
+    await page.keyboard.press('ArrowLeft')
+    await reach(4)
+    expect((await page.locator('#constructia .site__detail[data-on] img').count()) === 1, 'stage 4 shows no close-up')
   })
 
   const count = (id) => page.evaluate((room) => document.querySelector(`#${room} .recording__count`).textContent.trim(), id)
@@ -748,7 +776,9 @@ try {
   await check('fără WebGL, pagina spune ce lipsește și arată filmările în carduri', async () => {
     await bare.waitForSelector('.notice', { timeout: 8000 })
     expect((await bare.locator('.stage canvas').count()) === 0, 'scena a fost totuși montată')
-    expect((await bare.locator('.recording__media').count()) === 7, 'cardurile nu arată filmările')
+    // One card per room, except the construction room, which shows its stages in a frame of its own.
+    expect((await bare.locator('.recording__media').count()) === 6, 'cardurile nu arată filmările')
+    expect((await bare.locator('#constructia .site__layer').count()) === 5, 'the construction room has no stages')
     expect((await bare.locator('#sala-unirii video.recording__media').count()) === 1, 'filmarea video nu are player')
     await bare.click('.topbar__nav a[href="#harta"]')
     const tops = await bare.evaluate(() => window.__tour.anchors())

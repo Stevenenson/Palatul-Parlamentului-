@@ -8,11 +8,18 @@ import { HISTORY_URL } from './pages'
 import { PhotoStrip } from './PhotoStrip'
 import { BoardNav } from './BoardNav'
 import { RecordingCard } from './RecordingCard'
+import { ConstructionSite } from './ConstructionSite'
 
 /** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
 const HALL_COUNT = ROOMS.filter((room) => !room.virtual).length
 
 export function RoomSection({ room, index }: { room: RoomSpec; index: number }) {
+  // The construction room is a section of its own: a model that grows while the page scrolls.
+  if (room.id === 'constructia') return <ConstructionSite room={room} index={index} />
+  return <HallSection room={room} index={index} />
+}
+
+function HallSection({ room, index }: { room: RoomSpec; index: number }) {
   const titleId = `${room.id}-titlu`
   const place = room.virtual ? 'room' : 'hall'
   // The demolitions board, with the 3D scene running: only the photos and the buttons on the board's discs. The panel

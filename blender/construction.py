@@ -1007,6 +1007,10 @@ def setup_render(sc):
     co = bpy.data.objects.new('Camera', cam); sc.collection.objects.link(co); sc.camera = co
     aim(co, (-0.25, -6.5, 4.0), (0.05, -0.1, 0.15)); cam.lens = 36
     setup_glow(sc)
+    # portrait frame of the building alone, for phones (the prints are shown by the page instead)
+    pc = bpy.data.cameras.new('CameraPhone'); pc.lens = 35
+    po = bpy.data.objects.new('Camera_Phone', pc); sc.collection.objects.link(po)
+    aim(po, (PX - 0.6, PY - 3.9, 3.2), (PX - 0.02, PY - 0.2, 0.3)); pc.lens = 37
     # close-up of the visit on the crane (stage 4), for a detail image
     cx, cy = bx(152), by(92)
     d = (Vector((bx(0), by(48))) - Vector((cx, cy))).normalized(); c = Vector((cx, cy)) + d * 0.1
@@ -1053,6 +1057,16 @@ def render_stages(out=f'{ROOT}/blender/renders', prefix='stage'):
         set_stage(k)
         sc.render.filepath = f'{out}/{prefix}-{k}.png'
         bpy.ops.render.render(write_still=True)
+    # portrait renders for phones
+    main = sc.camera; sc.camera = bpy.data.objects['Camera_Phone']
+    rx, ry = sc.render.resolution_x, sc.render.resolution_y
+    sc.render.resolution_x, sc.render.resolution_y = 1080, 1240
+    for k in range(1, 6):
+        set_stage(k)
+        sc.render.filepath = f'{out}/{prefix}-{k}-phone.png'
+        bpy.ops.render.render(write_still=True)
+    sc.render.resolution_x, sc.render.resolution_y = rx, ry
+    sc.camera = main
     # the close-up of the visit, paired with Picture14
     main = sc.camera; sc.camera = bpy.data.objects['Camera_Visit']; set_stage(4)
     sc.render.filepath = f'{out}/{prefix}-4-visit.png'

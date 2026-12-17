@@ -11,6 +11,7 @@
  * „Sala Drepturilor Omului” și „Sala A.I. Cuza”).
  */
 
+import { constructionRecordings } from './construction'
 import { demolitionRecordings } from './demolitions'
 import { artsView, type StreetView } from './streetView'
 
@@ -282,12 +283,13 @@ export const ROOMS: RoomSpec[] = [
     photos: [],
   },
   {
-    // A virtual room for the construction that came after the demolitions; its material is still to come, so it
-    // holds placeholder slides. In the front-west pavilion, the mirror of the demolitions room.
+    // A virtual room for the construction that came after the demolitions, in the front-west pavilion, the mirror of
+    // the demolitions room. The page shows it as a tall section of its own (`ConstructionSite.tsx`): an illustrated
+    // model that grows in five stages while the page scrolls, each next to an archive photo (`construction.ts`).
     id: 'constructia',
     name: 'The construction',
     note: 'A virtual room, not a hall of the palace',
-    text: 'This room will show how the palace was built, after the demolitions. Its photos and videos are still to be added.',
+    text: 'How the palace rose, in five stages, next to photos from the time. The model is an illustration made for this site, not a record.',
     facts: [],
     accent: '#7a776f',
     floor: [-116, 12, 100],
@@ -297,11 +299,7 @@ export const ROOMS: RoomSpec[] = [
     virtual: true,
     camera: { eye: [0, 4.8, 7], look: [0, 4.4, -12.5], fov: 46, phone: { eye: [0, 4.6, 5], look: [0, 5.2, -12.5] } },
     hologram: { kind: 'wall', at: [0, 1.6, -12.42], yaw: 0, width: 13 },
-    recordings: placeholderSlides('constructia', [
-      'The first photo of the construction goes here.',
-      'The second photo or video of the construction goes here.',
-      'The third photo or video of the construction goes here.',
-    ]),
+    recordings: constructionRecordings(),
     photos: [],
   },
   {
