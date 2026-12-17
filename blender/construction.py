@@ -32,6 +32,7 @@ ASSETS = f'{ROOT}/blender/assets.blend'
 A_MACH = 0.028      # scene units per real metre: machines, mixers, drums (the drawn trucks are at this size too)
 A_CRANE = 0.025     # tower cranes
 H_PERSON = 0.058    # a person's height in the scene, drawn workers and the scanned worker alike
+A_PROP = H_PERSON / 1.9   # small things people handle (drum mixers, drums) share the people's scale
 
 def bx(x): return PX + x * S
 def by(z): return PY - z * S
@@ -175,8 +176,8 @@ def make_materials():
     M['shirt2'] = mat('ShirtGrey', (0.55, 0.55, 0.52), 0.8)
     M['boot'] = mat('Boot', (0.12, 0.08, 0.05), 0.7)
     M['helmet_o'] = mat('HelmetOrange', (0.95, 0.45, 0.06), 0.4)
-    M['headlight'] = glow(mat('Headlight', (0.95, 0.95, 0.85), 0.2), (1.0, 0.92, 0.75), 2.0)
-    M['beacon'] = glow(mat('Beacon', (0.95, 0.5, 0.05), 0.3), (1.0, 0.45, 0.05), 3.0)
+    M['headlight'] = glow(mat('Headlight', (0.95, 0.95, 0.85), 0.2), (1.0, 0.92, 0.75), 0.7)
+    M['beacon'] = glow(mat('Beacon', (0.95, 0.5, 0.05), 0.3), (1.0, 0.45, 0.05), 1.0)
     M['drum_red'] = mat('DrumRed', (0.62, 0.10, 0.08), 0.45)
     M['frame'] = mat('BoardFrame', (0.12, 0.12, 0.13), 0.5, 0.6)
     M['facade'] = facade_mat()
@@ -1094,7 +1095,8 @@ def text(coll, body, x, y, size, m, align='LEFT', rot=0.0):
     return o
 
 SITE_X0, SITE_X1, SITE_Z0, SITE_Z1 = -195, 325, -165, 218   # the site's extent on the sheet, in site metres
-CORNICE_DETAIL = (232, 189, 64)   # the drawn detail circle near the camera: nothing stands on it
+CORNICE_DETAIL = (232, 189, 34)   # the drawn detail circle near the camera (r 0.3): nothing stands on it
+CORNICE_LABEL = [(196, 205, 7), (196, 188, 7), (196, 172, 7)]   # its title, written up its left side
 
 def roof_y(x, z, k, pad=4):
     """Height (site metres) of a finished roof a person can stand on at this point, or None: the highest finished
@@ -1121,7 +1123,7 @@ class Spots:
     def __init__(self, k, rng):
         self.k, self.rng = k, rng
         pc = photo_crane_base()
-        self.taken = [CORNICE_DETAIL, ((pc.x - PX) / S, (PY - pc.y) / S, 8.0)]
+        self.taken = [CORNICE_DETAIL, *CORNICE_LABEL, ((pc.x - PX) / S, (PY - pc.y) / S, 8.0)]
         self.machines = []   # (x, z, r): a person just behind one, seen from the camera, seems to stand on it
         self.cam = ((CAM_LOC[0] - PX) / S, (PY - CAM_LOC[1]) / S)
 
@@ -1287,6 +1289,24 @@ def build_site(M, coll, rng):
                 zb = bz(48) if k == 4 else bz(70)
                 scaffold(mm, bx(-31), bx(31), by(78), by(18), zb, zt, M, faces='nsew')
 
+        # nearest the camera, beside the cornice detail: the drum mixers and drums, with the crew at them
+        hx, hz = 262, 148
+        for (dx, dz, rot) in (((0, 0, 0.6), (13, -9, 2.3)) if k >= 2 else ()):
+            got = sp.put(hx + dx, hz + dz, rot, 2.9, 1.3, level=True, tries=20)
+            if not got: continue
+            inst('A_mixer', coll, W(*got), rot, A_PROP, a=k, b=k)
+            gx, gz = side_of(got[0], got[1], rot, 1.3, 1.6)
+            w = sp.put(gx, gz, hl=0.9, tries=10)
+            if w: worker(mw, *W(*w), facing(w[0], w[1], got[0], got[1]), M, rng, H=H, pose='shovel')
+        for i in range(7):
+            got = sp.put(hx - 15 + (i % 4) * 2.1 + (i // 4) * 1.0, hz - 10 + (i // 4) * 2.0, hl=0.6, tries=4)
+            if got: inst('A_barrel', coll, W(*got), rng.uniform(0, 6.28), A_PROP, a=k, b=k)
+        got = sp.put(hx + 4, hz + 13, 0.4, 2.6, tries=10)
+        if got: pallet(mm, *W(*got), 0.4, M, rng)
+        got = sp.put(hx - 8, hz + 6, hl=1.6, tries=10)
+        if got: worker(mw, *W(*got), facing(got[0], got[1], hx, hz) + 0.4, M, rng, H=H, pose='barrow')
+        got = sp.put(hx + 7, hz + 4, hl=0.9, tries=10)
+        if got: person(coll, *W(*got), facing(got[0], got[1], hx, hz - 6), rng, k)
         # materials: pallets of blocks, steel, drum mixers with a worker at each, a line of drums
         for i in range(14 if k >= 2 else 8):
             zone = (front, yard, left, yard, right)[i % 5]
@@ -1302,13 +1322,13 @@ def build_site(M, coll, rng):
             rot = rng.uniform(0, 6.28)
             got = sp.anywhere([(yard, front, yard)[i]], hl=2.7, hw=1.4, rot=rot, level=True)
             if got:
-                inst('A_mixer', coll, W(*got), rot, A_MACH, a=k, b=k)
+                inst('A_mixer', coll, W(*got), rot, A_PROP, a=k, b=k)
                 gx, gz = side_of(got[0], got[1], rot, 1.4, 2.6)
                 w = sp.put(gx, gz, hl=1.2, tries=10)
                 if w: worker(mw, *W(*w), facing(w[0], w[1], got[0], got[1]), M, rng, H=H, pose='shovel')
         for i in range(7):   # drums along the edge of the yard
             got = sp.put(200 + i * 5.5, -28 + rng.uniform(0, 1.5), hl=0.9, tries=3)
-            if got: inst('A_barrel', coll, W(*got), rng.uniform(0, 6.28), A_MACH, a=k, b=k)
+            if got: inst('A_barrel', coll, W(*got), rng.uniform(0, 6.28), A_PROP, a=k, b=k)
         # people: someone watching some of the machines, little groups talking, workers at their jobs
         zones = (front, yard, left, right, yard) if k >= 2 else (front, ((-125, 125), (-105, 105)), yard, left, right)
         for (x, z, rot, hl, hw) in machines:
@@ -1357,7 +1377,7 @@ def photo_rig():
     D = 2.25
     halfw = D * 18 / CAM_LENS
     # inside the frame even when a 16:10 or 4:3 screen crops the sides of the 16:9 render
-    centre = cam + f * D + r * halfw * 0.47 + u * halfw * 0.5625 * 0.16
+    centre = cam + f * D + r * halfw * 0.415 + u * halfw * 0.5625 * 0.2
     return centre, halfw, centre + fh * 0.55 + rh * 0.3
 
 def photo_crane_base(): return photo_rig()[2]
@@ -1367,7 +1387,7 @@ def build_photos(M, coll):
     can be read. One crane for all stages; one board per stage, each turned a little differently on its slings."""
     f, r, u, fh, rh, cam = camera_frame()
     centre, halfw, base = photo_rig()
-    BOXW, BOXH = halfw * 0.52, halfw * 0.5625 * 0.68
+    BOXW, BOXH = halfw * 0.68, halfw * 0.5625 * 0.9
     b, t = 0.025, 0.008
     sling = 0.17
     # the crane, behind and to the right of the board, its trolley right above it
@@ -1391,9 +1411,8 @@ def build_photos(M, coll):
     for i, fname in enumerate(PHOTOS):
         m, img = photo_mat(f'Photo{i + 1}', f'{ROOT}/Poze Constructie/{fname}')
         bs = bsdf(m)
-        bs.inputs['Emission Strength'].default_value = 0.35  # a backlit print: it reads in the shade too
-        tex = next(n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE')
-        m.node_tree.links.new(tex.outputs['Color'], bs.inputs['Emission Color'])
+        bs.inputs['Roughness'].default_value = 0.85   # a matte print, lit from the front by PhotoLight: no glare, no glow
+        bs.inputs['Specular IOR Level'].default_value = 0.2
         w, h = img.size
         W = min(BOXW, BOXH * w / h); H = W * h / w
         mb = MB([M['frame']])
@@ -1457,13 +1476,13 @@ def setup_render(sc, board):
     light('Rim', 'AREA', (2.5, 5, 2.0), 260, (0.7, 0.82, 1.0), size=3, target=(PX, PY, 0.4))
     # a soft light on the hanging photo, so it can always be read
     f, r, u, fh, rh, cam = camera_frame()
-    light('PhotoLight', 'AREA', tuple(board - f * 0.9 + u * 0.5 - r * 0.2), 40, (1.0, 0.95, 0.9), size=0.8, target=tuple(board))
+    light('PhotoLight', 'AREA', tuple(board - f * 0.9 + u * 0.5 - r * 0.2), 150, (1.0, 0.97, 0.93), size=1.4, target=tuple(board))
     # the main camera, with a shallow depth of field like a lens close to a model
     cam_d = bpy.data.cameras.new('Camera'); cam_d.lens = CAM_LENS
     co = bpy.data.objects.new('Camera', cam_d); sc.collection.objects.link(co); sc.camera = co
     co.location = CAM_LOC; co.rotation_euler = CAM_ROT
-    cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 2.8
-    cam_d.dof.focus_distance = (Vector(CAM_LOC) - Vector((PX + 0.9, PY - 0.9, 0.35))).length
+    cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 4.5    # the prints and the palace both sharp
+    cam_d.dof.focus_distance = 2.5
     setup_glow(sc)
     # portrait frame of the building alone, for phones (the page shows the photo below it)
     pc = bpy.data.cameras.new('CameraPhone'); pc.lens = 30

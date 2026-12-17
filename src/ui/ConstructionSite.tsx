@@ -166,9 +166,8 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
               <button type="button" className="site__thumb" onClick={openPhoto} aria-label={`Open the photo of stage ${stage + 1} full size`}>
                 <img src={image.photo} alt="" />
               </button>
-              <figcaption>
-                {current.photo} <span className="site__credit">{current.credit}</span>
-              </figcaption>
+              {/* the credit is shown with the full-size photo only, to keep the card short */}
+              <figcaption>{current.photo}</figcaption>
             </figure>
           </div>
           <div className="site__nav">
