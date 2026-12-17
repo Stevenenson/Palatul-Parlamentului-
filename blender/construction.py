@@ -21,6 +21,11 @@ Z0 = 0.004          # top of the drawing sheet
 PX, PY = -1.35, 0.15  # where the palace centre stands on the sheet
 SHEET_W, SHEET_H = 6.8, 4.7
 
+# The main camera: close and low over the sheet, from the front right (taken from the user's viewport).
+CAM_LOC = (1.793, -2.524, 0.64)
+CAM_ROT = (1.3927, 0.0, 0.6024)
+CAM_LENS = 25  # the viewport's 50 mm (its lens counts a 72 mm sensor)
+
 def bx(x): return PX + x * S
 def by(z): return PY - z * S
 def bz(y): return Z0 + (y + 9) * S
@@ -87,7 +92,7 @@ def facade_mat():
 
 def paper_mat():
     """Drawing paper with a faint blue grid."""
-    m = mat('Paper', (0.93, 0.93, 0.91), 0.85)
+    m = mat('Paper', (0.80, 0.80, 0.78), 0.85)
     nt = m.node_tree; b = bsdf(m)
     geo = nt.nodes.new('ShaderNodeNewGeometry')
     pos = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(geo.outputs['Position'], pos.inputs[0])
@@ -102,8 +107,8 @@ def paper_mat():
     nt.links.new(tooth.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
     mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
     nt.links.new(node_math(nt, 'MULTIPLY', gg, 0.35), mix.inputs['Factor'])
-    mix.inputs['A'].default_value = (0.93, 0.93, 0.91, 1)
-    mix.inputs['B'].default_value = (0.55, 0.64, 0.75, 1)
+    mix.inputs['A'].default_value = (0.80, 0.80, 0.78, 1)
+    mix.inputs['B'].default_value = (0.48, 0.56, 0.68, 1)
     nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
     return m
 
@@ -153,6 +158,15 @@ def make_materials():
     M['fur_grey'] = mat('FurGrey', (0.45, 0.45, 0.46), 1.0)
     M['uniform'] = mat('Uniform', (0.24, 0.27, 0.20), 0.8)
     M['rail'] = mat('Rail', (0.70, 0.12, 0.09), 0.5)
+    M['reflect'] = glow(mat('Reflective', (0.85, 0.86, 0.82), 0.3), (1.0, 1.0, 0.95), 0.15)
+    M['shirt'] = mat('Shirt', (0.20, 0.30, 0.50), 0.8)
+    M['shirt2'] = mat('ShirtGrey', (0.55, 0.55, 0.52), 0.8)
+    M['boot'] = mat('Boot', (0.12, 0.08, 0.05), 0.7)
+    M['helmet_o'] = mat('HelmetOrange', (0.95, 0.45, 0.06), 0.4)
+    M['headlight'] = glow(mat('Headlight', (0.95, 0.95, 0.85), 0.2), (1.0, 0.92, 0.75), 2.0)
+    M['beacon'] = glow(mat('Beacon', (0.95, 0.5, 0.05), 0.3), (1.0, 0.45, 0.05), 3.0)
+    M['drum_red'] = mat('DrumRed', (0.62, 0.10, 0.08), 0.45)
+    M['frame'] = mat('BoardFrame', (0.12, 0.12, 0.13), 0.5, 0.6)
     M['facade'] = facade_mat()
     M['stone'] = mat('Stone', (0.80, 0.78, 0.74), 0.8)
     M['concrete'] = mat('Concrete', (0.58, 0.57, 0.54), 0.9)
@@ -171,7 +185,7 @@ def make_materials():
     M['glass'] = mat('Glass', (0.10, 0.13, 0.16), 0.15)
     M['earth'] = mat('Earth', (0.45, 0.36, 0.27), 0.95)
     M['wood'] = wood_mat()
-    M['wall'] = mat('Wall', (0.33, 0.33, 0.34), 0.9)
+    M['wall'] = mat('Wall', (0.16, 0.16, 0.17), 0.9)
     M['print'] = mat('PrintWhite', (0.95, 0.95, 0.94), 0.5)
     M['tape'] = mat('Tape', (0.92, 0.89, 0.78), 0.5)
     M['ruler'] = mat('Ruler', (0.93, 0.92, 0.88), 0.4)
@@ -350,6 +364,13 @@ def solid(mb, v, M):
     mb.box(x0, y0, z0, x1, y1, z1, M['stone'] if plain else M['facade'], top=M['stone'])
     c = 0.018  # cornice
     mb.box(x0 - c / 2, y0 - c / 2, z1 - 0.012, x1 + c / 2, y1 + c / 2, z1 + 0.004, M['stone'])
+    if not plain:  # string courses between the registers, and a plinth
+        for yc in (8.3, 22.1, 35.1, 40.9, 47.4, 56.1, 72.9):
+            if v['y0'] + 1 < yc < v['y1'] - 1:
+                e = 0.004; zc = bz(yc)
+                mb.box(x0 - e, y0 - e, zc - 0.003, x1 + e, y1 + e, zc + 0.003, M['stone'])
+        if v['y0'] == 0:
+            mb.box(x0 - 0.003, y0 - 0.003, z0, x1 + 0.003, y1 + 0.003, z0 + 0.012, M['stone'])
 
 def frame(mb, v, M, top_y=None, rebar=True):
     """Concrete skeleton: columns on a 3-bay grid and a slab every 7 m."""
@@ -466,23 +487,79 @@ def crane(mb, x, y, zb, h, L, ang, M, trolley=0.6, hook_z=None):
     mb.beam(tp, (tp[0], tp[1], hz + 0.01), 0.0009, D)
     mb.cbox(tp[0], tp[1], hz, 0.008, 0.008, 0.01, Y, rot=ang)
 
-def worker(mb, x, y, z, rot, M, rng, H=0.068):
-    """A standing worker: trousers, orange vest, arms, head, helmet."""
+POSES = ['stand', 'walk', 'walk', 'carry', 'shovel', 'point', 'barrow', 'talk', 'walk']
+
+def worker(mb, x, y, z, rot, M, rng, H=0.064, pose=None):
+    """A worker with jointed legs and arms, boots, a vest with reflective stripes and a brimmed hard hat, in one of a
+    few poses: standing, walking, carrying a plank, digging, pointing, pushing a wheelbarrow, talking."""
+    pose = pose or rng.choice(POSES)
     c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy): return (x + dx * c - dy * s, y + dx * s + dy * c)
-    leg = H * 0.46; body = H * 0.30; w = H * 0.30
-    step = rng.uniform(-1, 1) * H * 0.07
+    def at(dx, dy, dz):  # local: x forward, y to the left, z up from the feet
+        return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
+    hip, sh = H * 0.47, H * 0.79
+    shirt = M['shirt'] if rng.random() < 0.6 else M['shirt2']
+    hat = rng.choice((M['helmet'], M['helmet'], M['white'], M['helmet_o']))
+    swing = H * 0.13 if pose in ('walk', 'barrow') else 0.0
+    # legs: thigh, shin, boot
     for side in (-1, 1):
-        lx, ly = at(side * w * 0.22 + 0, step * side)
-        mb.cbox(lx, ly, z, w * 0.36, w * 0.4, leg, M['cloth'], rot)
-    bxy = at(0, 0)
-    mb.cbox(bxy[0], bxy[1], z + leg, w, w * 0.55, body, M['vest'], rot)
-    for side in (-1, 1):
-        ax, ay = at(side * w * 0.62, 0)
-        mb.cbox(ax, ay, z + leg + body * 0.15, w * 0.24, w * 0.3, body * 0.85, M['vest'] if rng.random() < 0.5 else M['cloth'], rot)
-    hz = z + leg + body + H * 0.09
-    mb.sphere((bxy[0], bxy[1], hz), H * 0.085, M['skin'], n=8, rings=6)
-    mb.sphere((bxy[0], bxy[1], hz + H * 0.03), H * 0.1, M['helmet'] if rng.random() < 0.6 else M['white'], n=8, rings=6, half=True, sz=0.8)
+        stride = swing * side
+        h = at(0, side * H * 0.06, hip); f = at(stride, side * H * 0.065, H * 0.03)
+        k = (h + f) / 2 + Vector((c, s, 0)) * H * 0.02
+        mb.beam(h, k, H * 0.08, M['cloth']); mb.beam(k, f, H * 0.07, M['cloth'])
+        bp = at(stride + H * 0.025, side * H * 0.065, 0)
+        mb.cbox(bp.x, bp.y, z, H * 0.12, H * 0.065, H * 0.05, M['boot'], rot)
+    # pelvis, torso (vest) with two reflective stripes, neck, head, helmet with brim
+    p = at(0, 0, 0)
+    mb.cbox(p.x, p.y, z + hip - H * 0.05, H * 0.14, H * 0.22, H * 0.1, M['cloth'], rot)
+    mb.cbox(p.x, p.y, z + hip + H * 0.02, H * 0.15, H * 0.25, sh - hip - H * 0.01, M['vest'], rot)
+    for zz in (hip + H * 0.1, hip + H * 0.2):
+        mb.cbox(p.x, p.y, z + zz, H * 0.156, H * 0.256, H * 0.02, M['reflect'], rot)
+    head = at(0, 0, H * 0.89)
+    mb.cyl(at(0, 0, sh), at(0, 0, H * 0.84), H * 0.03, M['skin'], n=6)
+    mb.sphere(tuple(head), H * 0.065, M['skin'], n=10, rings=8)
+    mb.sphere(tuple(head + Vector((0, 0, H * 0.012))), H * 0.074, hat, n=10, rings=8, half=True, sz=0.85)
+    mb.cyl(head + Vector((0, 0, H * 0.008)), head + Vector((0, 0, H * 0.016)), H * 0.09, hat, n=12)
+    # arms: shoulder, elbow, hand per pose
+    def arm(side, elbow, hand):
+        sp = at(0, side * H * 0.15, sh - H * 0.025)
+        e, hd = at(*elbow), at(*hand)
+        mb.beam(sp, e, H * 0.062, shirt); mb.beam(e, hd, H * 0.055, shirt)
+        mb.sphere(tuple(hd), H * 0.03, M['skin'], n=6, rings=4)
+        return hd
+    if pose == 'walk':
+        for side in (-1, 1):
+            arm(side, (-swing * side * 0.6, side * H * 0.17, sh - H * 0.17), (-swing * side, side * H * 0.17, sh - H * 0.32))
+    elif pose == 'carry':  # a plank on the right shoulder, steadied with the right hand
+        arm(-1, (0, -H * 0.17, sh - H * 0.17), (0.02 * H, -H * 0.17, sh - H * 0.32))
+        arm(1, (H * 0.05, H * 0.2, sh - H * 0.05), (H * 0.02, H * 0.14, sh + H * 0.04))
+        mb.beam(at(-H * 0.45, H * 0.14, sh + H * 0.06), at(H * 0.5, H * 0.14, sh + H * 0.06), H * 0.05, M['plank'])
+    elif pose == 'shovel':
+        tl, bl = (H * 0.12, 0, sh - H * 0.12), (H * 0.5, H * 0.04, H * 0.03)
+        top, blade = at(*tl), at(*bl)
+        arm(-1, (H * 0.12, -H * 0.12, sh - H * 0.2), tl)
+        arm(1, (H * 0.16, H * 0.14, sh - H * 0.24), tuple((a + b) / 2 for a, b in zip(tl, bl)))
+        mb.beam(top, blade, H * 0.025, M['plank'])
+        mb.cbox(blade.x, blade.y, z, H * 0.1, H * 0.09, H * 0.02, M['steel'], rot)
+        mb.sphere((blade.x, blade.y, z), H * 0.09, M['earth'], n=8, rings=6, half=True, sz=0.5)
+    elif pose == 'point':
+        arm(-1, (0, -H * 0.17, sh - H * 0.17), (0.02 * H, -H * 0.17, sh - H * 0.32))
+        arm(1, (H * 0.17, H * 0.17, sh + H * 0.02), (H * 0.36, H * 0.18, sh + H * 0.08))
+    elif pose == 'talk':
+        arm(-1, (0, -H * 0.17, sh - H * 0.17), (0.02 * H, -H * 0.17, sh - H * 0.32))
+        arm(1, (H * 0.08, H * 0.2, sh - H * 0.15), (H * 0.2, H * 0.12, sh - H * 0.06))
+    elif pose == 'barrow':  # pushing a wheelbarrow of concrete
+        for side in (-1, 1):
+            arm(side, (H * 0.12, side * H * 0.16, sh - H * 0.2), (H * 0.3, side * H * 0.12, hip - H * 0.02))
+        tray = at(H * 0.62, 0, H * 0.2)
+        mb.cbox(tray.x, tray.y, z + H * 0.16, H * 0.36, H * 0.26, H * 0.12, M['crane'], rot)
+        mb.sphere((tray.x, tray.y, z + H * 0.28), H * 0.13, M['concrete'], n=8, rings=6, half=True, sz=0.35)
+        wheel = at(H * 0.86, 0, H * 0.07)
+        mb.cyl(wheel - Vector((-s, c, 0)) * H * 0.03, wheel + Vector((-s, c, 0)) * H * 0.03, H * 0.07, M['rubber'], n=10)
+        for side in (-1, 1):
+            mb.beam(at(H * 0.3, side * H * 0.12, hip - H * 0.02), at(H * 0.8, side * H * 0.08, H * 0.12), H * 0.02, M['dark'])
+    else:  # stand
+        for side in (-1, 1):
+            arm(side, (0, side * H * 0.17, sh - H * 0.17), (0.02 * H, side * H * 0.17, sh - H * 0.32))
 
 def official(mb, x, y, z, rot, M, coat, hat, H=0.078, point=False, paper=False):
     """A figure in a long coat and a winter hat, as in the photo of the visit. `rot` faces the figure."""
@@ -543,48 +620,124 @@ def visit_platform(mb, cx, cy, M, target):
         p = c + d * along + n * across
         official(mb, p.x, p.y, z, rot + (0.15 if across > 0 else -0.1), M, coat, hat, point=point, paper=paper)
 
-def mixer_truck(mb, x, y, z, rot, M, VEH=1.6):
-    s0 = len(mb.v)
-    c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
-    L, W = 0.16, 0.05
-    p = at(0, 0); mb.cbox(p[0], p[1], z + 0.012, L, W * 0.9, 0.008, M['dark'], rot)
-    p = at(L * 0.38, 0); mb.cbox(p[0], p[1], z + 0.018, 0.04, W, 0.04, M['truck'], rot)
-    p = at(L * 0.45, 0); mb.cbox(p[0], p[1], z + 0.04, 0.012, W * 0.92, 0.014, M['glass'], rot)
-    mb.cyl(at(L * 0.25, 0, 0.042), at(-L * 0.42, 0, 0.055), 0.024, M['white'], n=14, r1=0.016)
-    for dx in (L * 0.36, -L * 0.15, -L * 0.32):
+def _wheel(mb, p, axis, r, w, M):
+    """A tyre with a steel hub; `axis` is the unit vector of the axle."""
+    mb.cyl(p - axis * w / 2, p + axis * w / 2, r, M['rubber'], n=14)
+    mb.cyl(p + axis * w / 2, p + axis * (w / 2 + 0.0015), r * 0.55, M['steel'], n=10)
+
+def _cab(mb, at, x0, x1, w, z0, h, color, M, rot):
+    """A truck cab from local x0 (back) to x1 (front): body, windscreen, side windows, grille, bumper, lights,
+    mirrors and an orange beacon on the roof."""
+    cx = (x0 + x1) / 2; L = x1 - x0
+    p = at(cx, 0, z0); mb.cbox(p.x, p.y, p.z, L, w, h, color, rot)
+    p = at(x1 + 0.0006, 0, z0 + h * 0.55); mb.cbox(p.x, p.y, p.z, 0.002, w * 0.86, h * 0.36, M['glass'], rot)
+    for side in (-1, 1):
+        p = at(cx + L * 0.1, side * (w / 2 + 0.0006), z0 + h * 0.55)
+        mb.cbox(p.x, p.y, p.z, L * 0.5, 0.002, h * 0.32, M['glass'], rot)
+        p = at(x1 + 0.002, side * w * 0.36, z0 + h * 0.14); mb.cbox(p.x, p.y, p.z, 0.003, w * 0.14, h * 0.08, M['headlight'], rot)
+        p = at(x1 - L * 0.1, side * (w / 2 + 0.006), z0 + h * 0.6); mb.cbox(p.x, p.y, p.z, 0.002, 0.004, h * 0.22, M['dark'], rot)
+    p = at(x1 + 0.001, 0, z0 + h * 0.08); mb.cbox(p.x, p.y, p.z, 0.003, w * 0.5, h * 0.3, M['dark'], rot)
+    p = at(x1 + 0.004, 0, z0 - h * 0.02); mb.cbox(p.x, p.y, p.z, 0.006, w * 1.02, h * 0.1, M['dark'], rot)
+    p = at(cx, 0, z0 + h); mb.cbox(p.x, p.y, p.z, 0.006, 0.008, 0.005, M['beacon'], rot)
+
+def _chassis(mb, at, x0, x1, w, axles, M, rot, r=0.012):
+    c, s = math.cos(rot), math.sin(rot); axis = Vector((-s, c, 0))
+    p = at((x0 + x1) / 2, 0, r * 0.9); mb.cbox(p.x, p.y, p.z, x1 - x0, w * 0.7, 0.008, M['dark'], rot)
+    for ax in axles:
         for side in (-1, 1):
-            mb.cyl(at(dx, side * W * 0.45, 0.012), at(dx, side * W * 0.62, 0.012), 0.012, M['rubber'], n=10)
+            _wheel(mb, at(ax, side * w * 0.5, r), axis * side, r, 0.011, M)
+
+def mixer_truck(mb, x, y, z, rot, M, VEH=1.6):
+    s0 = len(mb.v); c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
+    W = 0.05
+    _chassis(mb, at, -0.08, 0.08, W, (0.055, -0.03, -0.055), M, rot)
+    _cab(mb, at, 0.035, 0.08, W, 0.018, 0.038, M['truck'], M, rot)
+    p = at(0.025, 0, 0.022); mb.cyl(at(0.028, -0.014, 0.03), at(0.028, 0.014, 0.03), 0.009, M['steel'], n=10)  # water tank
+    # drum, in bands of white and red, on its tilted axis, with the chute and the ladder at the back
+    a, b = at(0.02, 0, 0.042), at(-0.075, 0, 0.058)
+    n = 6
+    for i in range(n):
+        t0, t1 = i / n, (i + 1) / n
+        r0 = 0.016 + 0.01 * math.sin(math.pi * (0.25 + 0.6 * t0)); r1 = 0.016 + 0.01 * math.sin(math.pi * (0.25 + 0.6 * t1))
+        mb.cyl(a + (b - a) * t0, a + (b - a) * t1, r0, M['white'] if i % 2 else M['drum_red'], n=16, r1=r1)
+    mb.beam(at(-0.075, 0, 0.055), at(-0.1, 0, 0.03), 0.008, M['crane'])
+    for side in (-1, 1):
+        mb.beam(at(-0.07, side * 0.012, 0.02), at(-0.06, side * 0.012, 0.075), 0.0015, M['steel'])
+    for k in range(5):
+        zz = 0.025 + k * 0.011; mb.beam(at(-0.067 + k * 0.0018, -0.012, zz), at(-0.067 + k * 0.0018, 0.012, zz), 0.0012, M['steel'])
     mb.grow(s0, x, y, z, VEH)
 
 def dump_truck(mb, x, y, z, rot, M, VEH=1.6, loaded=True):
-    s0 = len(mb.v)
-    c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
-    L, W = 0.15, 0.05
-    p = at(0, 0); mb.cbox(p[0], p[1], z + 0.012, L, W * 0.9, 0.008, M['dark'], rot)
-    p = at(L * 0.38, 0); mb.cbox(p[0], p[1], z + 0.018, 0.038, W, 0.038, M['crane'], rot)
-    p = at(L * 0.45, 0); mb.cbox(p[0], p[1], z + 0.038, 0.01, W * 0.92, 0.013, M['glass'], rot)
-    p = at(-L * 0.12, 0); mb.cbox(p[0], p[1], z + 0.02, 0.095, W, 0.03, M['crane'], rot)
-    if loaded:
-        q = at(-L * 0.12, 0, 0.05); mb.sphere(q, 0.035, M['earth'], n=10, rings=6, half=True, sz=0.35)
-    for dx in (L * 0.36, -L * 0.2, -L * 0.36):
+    s0 = len(mb.v); c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
+    W = 0.05
+    _chassis(mb, at, -0.075, 0.075, W, (0.05, -0.03, -0.055), M, rot)
+    _cab(mb, at, 0.03, 0.075, W, 0.018, 0.036, M['crane'], M, rot)
+    # tipper body with ribs, a canopy over the cab and the ram
+    p = at(-0.025, 0, 0.022); mb.cbox(p.x, p.y, p.z, 0.1, W, 0.03, M['crane'], rot)
+    p = at(0.022, 0, 0.05); mb.cbox(p.x, p.y, p.z, 0.02, W, 0.004, M['crane'], rot)
+    for k in range(5):
         for side in (-1, 1):
-            mb.cyl(at(dx, side * W * 0.45, 0.012), at(dx, side * W * 0.62, 0.012), 0.012, M['rubber'], n=10)
+            p = at(-0.07 + k * 0.022, side * (W / 2 + 0.001), 0.024); mb.cbox(p.x, p.y, p.z, 0.004, 0.003, 0.026, M['dark'], rot)
+    mb.beam(at(0.018, 0, 0.018), at(0.01, 0, 0.026), 0.006, M['steel'])
+    if loaded:
+        q = at(-0.025, 0, 0.05); mb.sphere(tuple(q), 0.038, M['earth'], n=12, rings=8, half=True, sz=0.32)
     mb.grow(s0, x, y, z, VEH)
 
 def excavator(mb, x, y, z, rot, M, VEH=1.6):
-    s0 = len(mb.v)
-    c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy, dz=0): return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
+    s0 = len(mb.v); c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
+    axis = Vector((-s, c, 0))
+    # tracks: belts, rollers, sprocket and idler, pads
     for side in (-1, 1):
-        p = at(0, side * 0.022); mb.cbox(p[0], p[1], z, 0.09, 0.016, 0.016, M['dark'], rot)
-    p = at(-0.005, 0); mb.cbox(p[0], p[1], z + 0.016, 0.07, 0.052, 0.024, M['crane'], rot)
-    p = at(0.012, 0.012); mb.cbox(p[0], p[1], z + 0.04, 0.026, 0.024, 0.026, M['crane'], rot)
-    p = at(0.019, 0.012); mb.cbox(p[0], p[1], z + 0.046, 0.014, 0.025, 0.016, M['glass'], rot)
-    a0 = at(0.03, -0.01, 0.035); a1 = at(0.09, -0.01, 0.08); a2 = at(0.13, -0.01, 0.02)
-    mb.beam(a0, a1, 0.01, M['crane']); mb.beam(a1, a2, 0.008, M['crane'])
-    mb.cbox(a2[0], a2[1], z, 0.02, 0.026, 0.018, M['dark'], rot)
+        yy = side * 0.022
+        p = at(0, yy, 0.002); mb.cbox(p.x, p.y, p.z, 0.08, 0.016, 0.012, M['dark'], rot)
+        for ex in (-0.04, 0.04):
+            mb.cyl(at(ex, yy - 0.009, 0.008), at(ex, yy + 0.009, 0.008), 0.008, M['dark'], n=12)
+        for k in range(5):
+            rx = -0.028 + k * 0.014; mb.cyl(at(rx, yy - 0.0085, 0.005), at(rx, yy + 0.0085, 0.005), 0.0045, M['steel'], n=8)
+        for k in range(9):
+            p = at(-0.04 + k * 0.01, yy, 0.0142); mb.cbox(p.x, p.y, p.z, 0.004, 0.017, 0.0015, M['dark'], rot)
+    # turntable, house with grille, counterweight, cab with glass, exhaust
+    mb.cyl(at(0, 0, 0.014), at(0, 0, 0.018), 0.022, M['dark'], n=16)
+    p = at(-0.008, -0.004, 0.018); mb.cbox(p.x, p.y, p.z, 0.058, 0.034, 0.02, M['crane'], rot)
+    for k in range(4):
+        p = at(-0.025 + k * 0.006, -0.0215, 0.024); mb.cbox(p.x, p.y, p.z, 0.0025, 0.002, 0.01, M['dark'], rot)
+    mb.cyl(at(-0.038, -0.018, 0.026), at(-0.038, 0.018, 0.026), 0.009, M['crane'], n=12)
+    p = at(0.012, 0.012, 0.018); mb.cbox(p.x, p.y, p.z, 0.024, 0.02, 0.032, M['crane'], rot)
+    p = at(0.0245, 0.012, 0.026); mb.cbox(p.x, p.y, p.z, 0.002, 0.016, 0.02, M['glass'], rot)
+    p = at(0.012, 0.0222, 0.026); mb.cbox(p.x, p.y, p.z, 0.018, 0.002, 0.02, M['glass'], rot)
+    p = at(0.012, 0.012, 0.05); mb.cbox(p.x, p.y, p.z, 0.006, 0.006, 0.004, M['beacon'], rot)
+    mb.cyl(at(-0.02, -0.012, 0.038), at(-0.02, -0.012, 0.05), 0.0018, M['dark'], n=6)
+    # boom, stick, hydraulic rams, bucket with teeth
+    a0 = at(0.026, -0.008, 0.03); a1 = at(0.075, -0.008, 0.085); a2 = at(0.12, -0.008, 0.03)
+    mb.beam(a0, a1, 0.011, M['crane']); mb.beam(a1, a2, 0.008, M['crane'])
+    mb.beam(at(0.024, -0.008, 0.022), (a0 + a1) / 2 + Vector((0, 0, -0.004)), 0.0045, M['steel'])
+    mb.beam(a1 + Vector((0, 0, 0.006)), (a1 + a2) / 2 + Vector((0, 0, 0.003)), 0.004, M['steel'])
+    p = a2; mb.cbox(p.x, p.y, z, 0.022, 0.026, 0.02, M['dark'], rot)
+    for k in range(4):
+        q = at(0.13, -0.008 - 0.009 + k * 0.006, 0); mb.cbox(q.x, q.y, z, 0.005, 0.003, 0.004, M['steel'], rot)
+    mb.grow(s0, x, y, z, VEH)
+
+def concrete_pump(mb, x, y, z, rot, M, VEH=1.6):
+    """A truck-mounted concrete pump: outriggers down, the boom folded out over the building, the hose hanging."""
+    s0 = len(mb.v); c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz=0): return Vector((x + dx * c - dy * s, y + dx * s + dy * c, z + dz))
+    W = 0.05
+    _chassis(mb, at, -0.09, 0.09, W, (0.065, -0.03, -0.05, -0.07), M, rot)
+    _cab(mb, at, 0.05, 0.09, W, 0.018, 0.034, M['white'], M, rot)
+    p = at(-0.02, 0, 0.02); mb.cbox(p.x, p.y, p.z, 0.13, W * 0.9, 0.014, M['white'], rot)
+    for ex in (0.03, -0.075):
+        for side in (-1, 1):
+            foot = at(ex, side * 0.06, 0)
+            mb.beam(at(ex, side * 0.02, 0.026), foot + Vector((0, 0, 0.004)), 0.005, M['crane'])
+            mb.cbox(foot.x, foot.y, z, 0.012, 0.012, 0.004, M['dark'], rot)
+    mb.cyl(at(0.02, 0, 0.034), at(0.02, 0, 0.048), 0.011, M['crane'], n=12)
+    j0 = at(0.02, 0, 0.048); j1 = at(0.1, 0, 0.3); j2 = at(0.32, 0, 0.36); j3 = at(0.47, 0, 0.26)
+    for a, b, t in ((j0, j1, 0.012), (j1, j2, 0.009), (j2, j3, 0.007)):
+        mb.beam(a, b, t, M['crane']); mb.beam(a + Vector((0, 0, -0.006)), b + Vector((0, 0, -0.006)), 0.003, M['steel'])
+    mb.beam(j3, j3 - Vector((0, 0, 0.12)), 0.004, M['dark'])
     mb.grow(s0, x, y, z, VEH)
 
 def pallet(mb, x, y, z, rot, M, rng):
@@ -693,8 +846,8 @@ def build():
             staged(o, k, k)
 
     build_site(M, C_site, rng)
-    build_photos(M, C_ph)
-    setup_render(sc)
+    board = build_photos(M, C_ph)
+    setup_render(sc, board)
     set_stage(5)
     print('built', len(STAGES), 'staged objects')
 
@@ -928,6 +1081,8 @@ def build_site(M, coll, rng):
             mixer_truck(mv, bx(165), by(120), bz(-9), 1.7, M)
             dump_truck(mv, bx(70), by(176), vy, 3.3, M)
             if k <= 3: excavator(mv, bx(-165), by(-100), bz(-6), 1.0, M)
+            if k <= 4: concrete_pump(mv, bx(25), by(168), bz(-6), math.pi / 2, M)
+            excavator(mv, bx(118), by(176), bz(-9), 2.4, M)
             if k >= 4: mixer_truck(mv, bx(-165), by(110), bz(-6), -1.4, M)
             for i in range(10):
                 x, z = gpt((front, left, right)[i % 3])
@@ -949,68 +1104,118 @@ def build_site(M, coll, rng):
         for o, name in ((mw, 'Workers'), (mv, 'Vehicles'), (mm, 'Materials')):
             if o.v: staged(o.build(f'{name}_S{k}', coll), k, k)
 
+def camera_frame():
+    """Forward, right and up of the main camera, horizontal forward and right, and its location."""
+    from mathutils import Euler
+    R = Euler(CAM_ROT).to_matrix()
+    f, r, u = -R.col[2], R.col[0], R.col[1]
+    fh = Vector((f.x, f.y, 0)).normalized(); rh = Vector((r.x, r.y, 0)).normalized()
+    return f, r, u, fh, rh, Vector(CAM_LOC)
+
 def build_photos(M, coll):
-    """The five archive photos as prints on the sheet. In stage k print k lies on top in the same spot;
-    the earlier prints peek out from under it, fanned up and to the left."""
-    HX, HY, HR = 1.8, -0.5, -1.5          # where the current print lies
-    BOXW, BOXH = 2.0, 1.3                # the largest a print may be
+    """The archive photo of each stage hangs from a crane on the right of the frame, square to the camera so it
+    can be read. One crane for all stages; one board per stage, each turned a little differently on its slings."""
+    f, r, u, fh, rh, cam = camera_frame()
+    D = 2.25
+    halfw = D * 18 / CAM_LENS
+    # inside the frame even when a 16:10 or 4:3 screen crops the sides of the 16:9 render
+    centre = cam + f * D + r * halfw * 0.47 + u * halfw * 0.5625 * 0.16
+    BOXW, BOXH = halfw * 0.52, halfw * 0.5625 * 0.68
+    b, t = 0.025, 0.008
+    sling = 0.17
+    # the crane, behind and to the right of the board, its trolley right above it
+    top = centre.z + BOXH / 2 + b + sling
+    base = centre + fh * 0.55 + rh * 0.3
+    hook = Vector((centre.x, centre.y))
+    d = hook - Vector((base.x, base.y))
+    trolley = 0.72; L = d.length / trolley
+    mb = MB([M['crane']])
+    crane(mb, base.x, base.y, Z0, top + 0.32 - Z0, L, math.atan2(d.y, d.x), M, trolley=trolley, hook_z=top)
+    staged(mb.build('PhotoCrane', coll), 1, 5)
+    face = math.atan2(-fh.x, fh.y)  # turns the board's front (-Y) towards the camera
     for i, fname in enumerate(PHOTOS):
         m, img = photo_mat(f'Photo{i + 1}', f'{ROOT}/Poze Constructie/{fname}')
+        bs = bsdf(m)
+        bs.inputs['Emission Strength'].default_value = 0.35  # a backlit print: it reads in the shade too
+        tex = next(n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE')
+        m.node_tree.links.new(tex.outputs['Color'], bs.inputs['Emission Color'])
         w, h = img.size
         W = min(BOXW, BOXH * w / h); H = W * h / w
-        for k in range(i + 1, 6):
-            back = k - (i + 1)            # 0 = on top
-            if back > 2: continue
-            z = Z0 + 0.002 + (5 - back) * 0.0015
-            b = 0.05
-            mb = MB([M['print']])
-            mb.cbox(0, 0, z, W + b * 2, H + b * 2, 0.0006, M['print'])
-            q = len(mb.v); mi = mb._m(m)
-            mb.v += [(-W / 2, -H / 2, z + 0.0007), (W / 2, -H / 2, z + 0.0007), (W / 2, H / 2, z + 0.0007), (-W / 2, H / 2, z + 0.0007)]
-            mb.f.append((q, q + 1, q + 2, q + 3)); mb.mi.append(mi)
-            if back == 0:
-                for sx in (-1, 1):
-                    mb.cbox(sx * W / 2, H / 2 + b, z + 0.0008, 0.22, 0.07, 0.0004, M['tape'], rot=sx * 0.6)
-            o = mb.build(f'Print_{i + 1}_S{k}', coll)
-            uv = o.data.uv_layers.new()
-            for poly in o.data.polygons:
-                for li in poly.loop_indices:
-                    vtx = o.data.vertices[o.data.loops[li].vertex_index].co
-                    uv.data[li].uv = (vtx.x / W + 0.5, vtx.y / H + 0.5)
-            o.location = (HX - 0.09 * back, HY + 0.1 * back, 0)
-            o.rotation_euler[2] = math.radians(HR + 4 * back * (1 if back % 2 else -1))
-            staged(o, k, k)
+        mb = MB([M['frame']])
+        mb.box(-W / 2 - b, -t, -H / 2 - b, W / 2 + b, t, H / 2 + b, M['frame'])          # steel frame
+        mb.box(-W / 2 - b * 0.45, -t - 0.001, -H / 2 - b * 0.45, W / 2 + b * 0.45, t, H / 2 + b * 0.45, M['print'])
+        q = len(mb.v); mi = mb._m(m); y0 = -t - 0.0016
+        mb.v += [(-W / 2, y0, -H / 2), (W / 2, y0, -H / 2), (W / 2, y0, H / 2), (-W / 2, y0, H / 2)]
+        mb.f.append((q, q + 1, q + 2, q + 3)); mb.mi.append(mi)
+        apex = Vector((0, 0, H / 2 + b + sling))
+        for sx in (-1, 1):
+            eye = Vector((sx * (W / 2 + b * 0.3), 0, H / 2 + b))
+            mb.cyl(eye, eye + Vector((0, 0, 0.012)), 0.006, M['steel'], n=8)
+            mb.beam(eye + Vector((0, 0, 0.01)), apex, 0.0016, M['dark'])
+        mb.cbox(0, 0, apex.z - 0.008, 0.016, 0.016, 0.012, M['crane'])
+        o = mb.build(f'Board_{i + 1}', coll)
+        uv = o.data.uv_layers.new()
+        for poly in o.data.polygons:
+            for li in poly.loop_indices:
+                vtx = o.data.vertices[o.data.loops[li].vertex_index].co
+                uv.data[li].uv = (vtx.x / W + 0.5, vtx.z / H + 0.5)
+        o.location = (centre.x, centre.y, top - (H / 2 + b + sling))
+        o.rotation_euler[2] = face + math.radians((-3, 2, -1.5, 3, -2)[i])
+        staged(o, i + 1, i + 1)
+    return centre
 
-def setup_render(sc):
+def setup_render(sc, board):
     sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
     try:
-        sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
+        sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Punchy'
     except Exception as e: print('colour', e)
-    for attr, val in (('use_shadows', True), ('use_raytracing', True), ('use_gtao', True)):
+    for attr, val in (('use_shadows', True), ('use_raytracing', True), ('use_gtao', True),
+                      ('volumetric_tile_size', '4'), ('volumetric_samples', 64), ('volumetric_end', 12.0)):
         try: setattr(sc.eevee, attr, val)
         except Exception: pass
+    # a dark, cool world with a light haze in the air, so the low sun draws shafts through the cranes
     w = sc.world or bpy.data.worlds.new('World'); sc.world = w; w.use_nodes = True
-    bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND')
-    bg.inputs['Color'].default_value = (0.20, 0.20, 0.21, 1); bg.inputs['Strength'].default_value = 0.25
-    def light(name, kind, loc, energy, size, color=(1, 1, 1), rot=None):
+    nt = w.node_tree
+    bg = next(n for n in nt.nodes if n.type == 'BACKGROUND')
+    bg.inputs['Color'].default_value = (0.10, 0.13, 0.18, 1); bg.inputs['Strength'].default_value = 0.22
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD')
+    for n in [n for n in nt.nodes if n.type == 'PRINCIPLED_VOLUME']: nt.nodes.remove(n)
+    vol = nt.nodes.new('ShaderNodeVolumePrincipled')
+    vol.inputs['Density'].default_value = 0.0  # haze off: at preview samples it only adds noise
+    vol.inputs['Color'].default_value = (0.95, 0.9, 0.85, 1)
+    nt.links.new(vol.outputs[0], out.inputs['Volume'])
+    def light(name, kind, loc, energy, color, size=1.0, target=(0, 0, 0)):
         L = bpy.data.lights.new(name, kind); L.energy = energy; L.color = color
         if kind == 'AREA': L.size = size
+        if kind == 'SPOT': L.shadow_soft_size = size
         o = bpy.data.objects.new(name, L); o.location = loc; sc.collection.objects.link(o)
-        d = Vector((0, 0, 0)) - Vector(loc)
-        o.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         return o
-    sun = light('Sun', 'SUN', (-5, -3, 6), 0, 0, (1.0, 0.92, 0.82))
-    sun.data.energy = 3.2; sun.data.angle = math.radians(4)
-    light('Fill', 'AREA', (6, -6, 4), 350, 8, (0.85, 0.9, 1.0))
-    light('Rim', 'AREA', (2, 7, 6), 500, 4, (1.0, 0.95, 0.9))
-    cam = bpy.data.cameras.new('Camera'); cam.lens = 50
-    co = bpy.data.objects.new('Camera', cam); sc.collection.objects.link(co); sc.camera = co
-    aim(co, (-0.25, -6.5, 4.0), (0.05, -0.1, 0.15)); cam.lens = 36
+    # key: a low warm sun from behind the palace, on the left: long shadows towards the viewer, lit edges
+    sun = light('Sun', 'SUN', (-8, -1.5, 2.0), 6.0, (1.0, 0.68, 0.4))
+    sun.data.angle = math.radians(2.5)
+    # a warm pool of light over the model, falling off towards the edges of the desk
+    light('Pool', 'SPOT', (-1.6, -0.8, 5.0), 1400, (1.0, 0.84, 0.66), size=1.0, target=(PX + 0.1, PY, 0))
+    bpy.data.lights['Pool'].spot_size = math.radians(42); bpy.data.lights['Pool'].spot_blend = 0.9
+    # cool fill from the camera side, and a cold rim from the back right
+    light('Fill', 'AREA', (4, -5, 2.5), 55, (0.62, 0.74, 1.0), size=6, target=(PX, PY, 0.3))
+    light('Rim', 'AREA', (2.5, 5, 2.0), 260, (0.7, 0.82, 1.0), size=3, target=(PX, PY, 0.4))
+    # a soft light on the hanging photo, so it can always be read
+    f, r, u, fh, rh, cam = camera_frame()
+    light('PhotoLight', 'AREA', tuple(board - f * 0.9 + u * 0.5 - r * 0.2), 40, (1.0, 0.95, 0.9), size=0.8, target=tuple(board))
+    # the main camera, with a shallow depth of field like a lens close to a model
+    cam_d = bpy.data.cameras.new('Camera'); cam_d.lens = CAM_LENS
+    co = bpy.data.objects.new('Camera', cam_d); sc.collection.objects.link(co); sc.camera = co
+    co.location = CAM_LOC; co.rotation_euler = CAM_ROT
+    cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 2.8
+    cam_d.dof.focus_distance = (Vector(CAM_LOC) - Vector((PX + 0.9, PY - 0.9, 0.35))).length
     setup_glow(sc)
-    # portrait frame of the building alone, for phones (the prints are shown by the page instead)
-    pc = bpy.data.cameras.new('CameraPhone'); pc.lens = 35
+    # portrait frame of the building alone, for phones (the page shows the photo below it)
+    pc = bpy.data.cameras.new('CameraPhone'); pc.lens = 30
     po = bpy.data.objects.new('Camera_Phone', pc); sc.collection.objects.link(po)
-    aim(po, (PX - 0.6, PY - 3.9, 3.2), (PX - 0.02, PY - 0.2, 0.3)); pc.lens = 37
+    aim(po, (0.55, -2.55, 0.95), (PX + 0.25, PY - 0.2, 0.32))
+    pc.dof.use_dof = True; pc.dof.aperture_fstop = 2.8
+    pc.dof.focus_distance = (Vector((0.55, -2.55, 0.95)) - Vector((PX + 0.6, PY - 0.7, 0.3))).length
     # close-up of the visit on the crane (stage 4), for a detail image
     cx, cy = bx(152), by(92)
     d = (Vector((bx(0), by(48))) - Vector((cx, cy))).normalized(); c = Vector((cx, cy)) + d * 0.1
