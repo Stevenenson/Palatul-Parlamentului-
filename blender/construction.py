@@ -13,7 +13,8 @@ import bpy, math, os, random
 from mathutils import Vector
 
 ROOT = os.environ.get('PP_ROOT', os.path.expanduser('~/PP - L'))  # the project folder
-PHOTOS = ['Picture11.jpg', 'Picture14.jpg', 'Picture12.jpg', 'Picture13.jpg', 'Picture10.jpg']
+# Stage 4 holds the photo of the leadership visiting the site (Picture14): the same visit is staged on a crane.
+PHOTOS = ['Picture11.jpg', 'Picture12.jpg', 'Picture13.jpg', 'Picture14.jpg', 'Picture10.jpg']
 
 S = 0.01            # 1 m of the palace = 1 cm in the scene (1:100)
 Z0 = 0.004          # top of the drawing sheet
@@ -96,6 +97,9 @@ def paper_mat():
     g = node_math(nt, 'MAXIMUM', grid(0, 0.1, 0.03), grid(1, 0.1, 0.03))
     g2 = node_math(nt, 'MAXIMUM', grid(0, 0.5, 0.012), grid(1, 0.5, 0.012))
     gg = node_math(nt, 'MAXIMUM', node_math(nt, 'MULTIPLY', g, 0.35), g2)
+    tooth = nt.nodes.new('ShaderNodeTexNoise'); tooth.inputs['Scale'].default_value = 900
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.08
+    nt.links.new(tooth.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
     mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
     nt.links.new(node_math(nt, 'MULTIPLY', gg, 0.35), mix.inputs['Factor'])
     mix.inputs['A'].default_value = (0.93, 0.93, 0.91, 1)
@@ -129,12 +133,26 @@ def photo_mat(name, path):
     b.inputs['Roughness'].default_value = 0.45
     return m, tex.image
 
+def glow(m, color, strength):
+    b = bsdf(m)
+    b.inputs['Emission Color'].default_value = (*color, 1)
+    b.inputs['Emission Strength'].default_value = strength
+    return m
+
 def make_materials():
     M = {}
     M['paper'] = paper_mat()
-    M['ink'] = mat('Ink', (0.10, 0.15, 0.26), 0.9)
-    M['ink_light'] = mat('InkLight', (0.36, 0.45, 0.58), 0.9)
-    M['ghost'] = mat('Ghost', (0.10, 0.28, 0.62), 0.5)
+    # dark blue drawing lines that glow a little (the glow comes from the emission pass, see setup_glow)
+    M['ink'] = glow(mat('Ink', (0.02, 0.05, 0.16), 0.9), (0.05, 0.2, 0.9), 0.35)
+    M['ink_light'] = glow(mat('InkLight', (0.16, 0.26, 0.46), 0.9), (0.08, 0.25, 0.9), 0.18)
+    M['ghost'] = glow(mat('Ghost', (0.03, 0.12, 0.40), 0.5), (0.06, 0.3, 1.0), 0.8)
+    M['ink_fill'] = mat('InkFill', (0.70, 0.76, 0.86), 0.9)
+    M['coat'] = mat('Coat', (0.10, 0.10, 0.11), 0.8)
+    M['coat_grey'] = mat('CoatGrey', (0.30, 0.30, 0.32), 0.8)
+    M['fur'] = mat('Fur', (0.05, 0.05, 0.05), 1.0)
+    M['fur_grey'] = mat('FurGrey', (0.45, 0.45, 0.46), 1.0)
+    M['uniform'] = mat('Uniform', (0.24, 0.27, 0.20), 0.8)
+    M['rail'] = mat('Rail', (0.70, 0.12, 0.09), 0.5)
     M['facade'] = facade_mat()
     M['stone'] = mat('Stone', (0.80, 0.78, 0.74), 0.8)
     M['concrete'] = mat('Concrete', (0.58, 0.57, 0.54), 0.9)
@@ -466,6 +484,65 @@ def worker(mb, x, y, z, rot, M, rng, H=0.068):
     mb.sphere((bxy[0], bxy[1], hz), H * 0.085, M['skin'], n=8, rings=6)
     mb.sphere((bxy[0], bxy[1], hz + H * 0.03), H * 0.1, M['helmet'] if rng.random() < 0.6 else M['white'], n=8, rings=6, half=True, sz=0.8)
 
+def official(mb, x, y, z, rot, M, coat, hat, H=0.078, point=False, paper=False):
+    """A figure in a long coat and a winter hat, as in the photo of the visit. `rot` faces the figure."""
+    c, s = math.cos(rot), math.sin(rot)
+    def at(dx, dy): return (x + dx * c - dy * s, y + dx * s + dy * c)
+    w = H * 0.3
+    for side in (-1, 1):
+        lx, ly = at(0, side * w * 0.2); mb.cbox(lx, ly, z, w * 0.36, w * 0.34, H * 0.3, M['coat'], rot)
+    bxy = at(0, 0)
+    mb.cbox(bxy[0], bxy[1], z + H * 0.22, w * 0.62, w * 1.05, H * 0.52, M[coat], rot)   # long coat
+    hz = z + H * 0.83
+    mb.sphere((bxy[0], bxy[1], hz), H * 0.085, M['skin'], n=8, rings=6)
+    if hat == 'cap':   # peaked military cap
+        mb.cyl((bxy[0], bxy[1], hz + H * 0.05), (bxy[0], bxy[1], hz + H * 0.1), H * 0.11, M['uniform'], n=12)
+        p = at(H * 0.08, 0); mb.cbox(p[0], p[1], hz + H * 0.045, H * 0.08, H * 0.16, H * 0.01, M['dark'], rot)
+    else:              # fur hat
+        mb.cyl((bxy[0], bxy[1], hz + H * 0.03), (bxy[0], bxy[1], hz + H * 0.13), H * 0.095, M[hat], n=12)
+    sh = z + H * 0.68
+    for side in (-1, 1):
+        base = Vector((*at(0, side * w * 0.62), sh))
+        if point and side == -1:   # arm stretched out towards the building
+            tip = Vector((*at(H * 0.42, side * w * 0.9), sh + H * 0.12))
+            mb.beam(base, tip, w * 0.24, M[coat]); mb.sphere(tuple(tip), H * 0.03, M['skin'], n=6, rings=4)
+        elif paper and side == 1:  # holding a sheet of paper in front
+            tip = Vector((*at(H * 0.2, side * w * 0.3), sh - H * 0.08))
+            mb.beam(base, tip, w * 0.24, M[coat])
+            mb.cbox(tip.x, tip.y, tip.z - H * 0.02, H * 0.02, H * 0.09, H * 0.07, M['print'], rot)
+        else:
+            mb.beam(base, base - Vector((0, 0, H * 0.36)), w * 0.24, M[coat])
+
+def visit_platform(mb, cx, cy, M, target):
+    """A railed platform on the crane mast, at the height of the upper floors, with the official group
+    looking at the building and one of them pointing, staged after the AGERPRES photo (Picture14)."""
+    z = bz(50)
+    d = (Vector(target) - Vector((cx, cy))).normalized(); n = Vector((-d.y, d.x))
+    c = Vector((cx, cy)) + d * 0.1
+    rot = math.atan2(d.y, d.x)
+    mb.cbox(c.x, c.y, z - 0.008, 0.17, 0.13, 0.008, M['crane'], rot)
+    for k in range(4):   # brackets back to the mast
+        p = c + d * 0.06 * (1 if k < 2 else -1) + n * 0.05 * (1 if k % 2 else -1)
+        mb.beam((p.x, p.y, z - 0.008), (cx, cy, z - 0.06), 0.003, M['crane'])
+    corners = [c + d * 0.085 + n * 0.065, c + d * 0.085 - n * 0.065, c - d * 0.085 - n * 0.065, c - d * 0.085 + n * 0.065]
+    for i in range(3):   # red railing on the three open sides, like the beam in the photo
+        a, b = corners[i - 1 if i else 0], corners[i + 1 if i else 1]
+        a, b = corners[(i + 3) % 4], corners[i]
+        for h in (0.022, 0.044):
+            mb.beam((a.x, a.y, z + h), (b.x, b.y, z + h), 0.006 if h > 0.03 else 0.003, M['rail'])
+        for t in (0, 0.5, 1):
+            q = a + (b - a) * t; mb.beam((q.x, q.y, z), (q.x, q.y, z + 0.044), 0.003, M['rail'])
+    group = [  # (along d, across n, coat, hat, point, paper)
+        (0.045, 0.0, 'coat', 'fur_grey', True, False),      # the leader, pointing
+        (0.03, 0.04, 'coat', 'fur', False, True),            # reading from a paper
+        (-0.005, 0.05, 'uniform', 'cap', False, False),      # officer
+        (-0.02, 0.015, 'coat_grey', 'fur', False, False),
+        (-0.045, -0.005, 'coat', 'fur', False, False),
+    ]
+    for along, across, coat, hat, point, paper in group:
+        p = c + d * along + n * across
+        official(mb, p.x, p.y, z, rot + (0.15 if across > 0 else -0.1), M, coat, hat, point=point, paper=paper)
+
 def mixer_truck(mb, x, y, z, rot, M, VEH=1.6):
     s0 = len(mb.v)
     c, s = math.cos(rot), math.sin(rot)
@@ -623,7 +700,8 @@ def build():
 
 def draw_sheet(M, coll):
     """The drawing on the sheet: frame, axes, plan, front elevation, title block."""
-    mb = MB([M['ink']]); ml = MB([M['ink_light']])
+    global mf
+    mb = MB([M['ink']]); ml = MB([M['ink_light']]); mf = MB([M['ink_fill']])
     W2, H2 = SHEET_W / 2, SHEET_H / 2
     mb.rect(-W2 + 0.12, -H2 + 0.12, W2 - 0.12, H2 - 0.12, 0.012, M['ink'])
     mb.rect(-W2 + 0.16, -H2 + 0.16, W2 - 0.16, H2 - 0.16, 0.004, M['ink'])
@@ -649,7 +727,7 @@ def draw_sheet(M, coll):
     text(coll, 'PLAN GENERAL', bx(-170), by(-190) - 0.06, 0.09, M['ink'])
 
     # front elevation, upper right
-    ex, ey, es = 1.95, 1.05, 0.0052
+    ex, ey, es = 1.45, 1.1, 0.0042
     def E(x, y): return (ex + x * es, ey + (y + 9) * es)
     for v in VOLS:
         a, b = E(v['x0'], v['y0']), E(v['x1'], v['y1'])
@@ -665,7 +743,8 @@ def draw_sheet(M, coll):
                 ml.rect(a[0], a[1], b[0], b[1], 0.0022, M['ink_light'])
             xx += 6.2
     ml.line(E(-185, -9), E(185, -9), 0.006, M['ink'])
-    text(coll, 'FAȚADA PRINCIPALĂ', ex - 0.75, ey - 0.16, 0.08, M['ink'])
+    text(coll, 'FAȚADA PRINCIPALĂ', ex - 0.7, ey - 0.15, 0.07, M['ink'])
+    draw_details(mb, ml, coll, M)
 
     # title block, lower right corner
     x0, y0, x1, y1 = W2 - 1.9, -H2 + 0.16, W2 - 0.16, -H2 + 0.62
@@ -681,6 +760,100 @@ def draw_sheet(M, coll):
     mb.line((-W2 + 0.55, H2 - 0.75), (-W2 + 0.55, H2 - 0.33), 0.008, M['ink'])
     text(coll, 'N', -W2 + 0.55, H2 - 0.3, 0.08, M['ink'], align='CENTER')
     mb.build('Ink', coll); ml.build('InkLight', coll)
+    mf.build('InkFill', coll)
+
+def hatch(ml, x0, y0, x1, y1, m, step=0.025, w=0.002):
+    """45° hatching inside a rectangle."""
+    t = -(y1 - y0)
+    while t < (x1 - x0):
+        ax, ay = x0 + max(t, 0), y0 + max(-t, 0)
+        L = min(x1 - ax, y1 - ay)
+        if L > 0: ml.line((ax, ay), (ax + L, ay + L), w, m)
+        t += step
+
+def dim(mb, ml, p0, p1, ticks, M, off=0.0):
+    """Dimension chain: a line, 45° ticks at each division, short extension lines."""
+    p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0).normalized(); n = Vector((-d.y, d.x))
+    a, b = p0 + n * off, p1 + n * off
+    ml.line(a, b, 0.0035, M['ink_light'])
+    for t in ticks:
+        q = a + (b - a) * t
+        mb.line(q - (d + n) * 0.018, q + (d + n) * 0.018, 0.005, M['ink'])
+        ml.line(q - n * 0.035, q + n * 0.035, 0.0025, M['ink_light'])
+
+def notes(ml, x0, y0, width, lines, M, gap=0.045, seed=7):
+    """Lines of small text drawn as strokes: the look of notes, without any claims in them."""
+    r = random.Random(seed)
+    for i in range(lines):
+        x = x0; y = y0 - i * gap; end = x0 + width * r.uniform(0.55, 1.0)
+        while x < end:
+            w = r.uniform(0.03, 0.11); ml.line((x, y), (min(x + w, end), y), 0.012, M['ink_light']); x += w + 0.022
+
+def draw_details(mb, ml, coll, M):
+    """Everything on the sheet beyond the plan and the elevation."""
+    W2, H2 = SHEET_W / 2, SHEET_H / 2
+    # plan: wall thickness and the inner ring of the wings, column grid, front steps
+    base = next(v for v in VOLS if v['id'] == 'base')
+    for inset in (2.5, 22, 24.5):
+        mb.rect(bx(base['x0'] + inset), by(base['z0'] + inset), bx(base['x1'] - inset), by(base['z1'] - inset),
+                0.004 if inset != 2.5 else 0.003, M['ink'] if inset != 2.5 else M['ink_light'])
+    for xx in range(-124, 125, 12):
+        for zz in range(-108, 109, 12):
+            mf.box(bx(xx) - 0.006, by(zz) - 0.006, Z0 + 0.0003, bx(xx) + 0.006, by(zz) + 0.006, Z0 + 0.0005, M['ink_fill'])
+    for st in range(9):
+        zz = 116 + st * 1.2
+        ml.line((bx(-33), by(zz)), (bx(33), by(zz)), 0.003, M['ink_light'])
+    # section line A–A through the plan, with its arrows
+    for zz in range(-180, 200, 18):
+        mb.line((bx(0), by(zz)), (bx(0), by(zz + 11)), 0.007, M['ink'])
+        mb.line((bx(0), by(zz + 13)), (bx(0), by(zz + 14.5)), 0.007, M['ink'])
+    for zz, sgn in ((198, 1), (-182, -1)):
+        x, y = bx(0), by(zz)
+        mb.line((x, y), (x + 0.12, y), 0.012, M['ink'])
+        mb.line((x + 0.12, y), (x + 0.08, y + 0.03), 0.01, M['ink']); mb.line((x + 0.12, y), (x + 0.08, y - 0.03), 0.01, M['ink'])
+        text(coll, 'A', x - 0.06, y - 0.03, 0.08, M['ink'], align='CENTER')
+    # dimension chains along the plan
+    xs = [-170, -146, -129, -97, -50, 0, 50, 97, 129, 146, 170]
+    dim(mb, ml, (bx(-170), by(-196)), (bx(170), by(-196)), [(x + 170) / 340 for x in xs], M)
+    dim(mb, ml, (bx(-170), by(-212)), (bx(170), by(-212)), [0, 0.5, 1], M)
+    zs = [-152, -130, -112, -57, 18, 62, 112, 142, 186]
+    dim(mb, ml, (bx(-212), by(-152)), (bx(-212), by(186)), [(z + 152) / 338 for z in zs], M)
+    # section A–A, upper right: the volumes seen from the side
+    sx, sy, ss = 2.78, 1.1, 0.0026
+    def SA(z, y): return (sx + z * ss, sy + (y + 9) * ss)
+    for v in VOLS:
+        if v['x0'] <= 0 <= v['x1']:
+            a, b = SA(-v['z1'], v['y0']), SA(-v['z0'], v['y1'])
+            mb.rect(a[0], a[1], b[0], b[1], 0.005, M['ink'])
+            hatch(ml, a[0] + 0.004, a[1] + 0.004, b[0] - 0.004, min(b[1], a[1] + 0.03) - 0.004, M['ink_light'], step=0.018)
+    for (x0, x1, z0, z1, y0, y1) in TERRACES:
+        a, b = SA(-z1, y0), SA(-z0, y1); mb.rect(a[0], a[1], b[0], b[1], 0.003, M['ink'])
+    g0, g1 = SA(-200, -9), SA(200, -9)
+    mb.line(g0, g1, 0.008, M['ink'])
+    x = g0[0]
+    while x < g1[0]:
+        ml.line((x, g0[1]), (x - 0.03, g0[1] - 0.03), 0.0025, M['ink_light']); x += 0.03
+    text(coll, 'SECȚIUNEA A–A', sx - 0.42, sy - 0.15, 0.07, M['ink'])
+    # cornice detail, lower left of the prints: a callout circle with the profile inside
+    cx, cy, r = 0.97, -1.74, 0.3
+    mb.circle(cx, cy, r, 0.006, M['ink'])
+    prof = [(0.12, 0.0), (0.12, 0.38), (0.20, 0.38), (0.20, 0.44), (0.30, 0.44), (0.30, 0.50), (0.44, 0.50),
+            (0.44, 0.56), (0.12, 0.56), (0.12, 0.66)]
+    def D(p): return (cx + (p[0] - 0.28) * 0.75, cy + (p[1] - 0.33) * 0.75)
+    for a, b in zip(prof, prof[1:]): mb.line(D(a), D(b), 0.008, M['ink'])
+    a, b = D((0.0, 0.03)), D((0.12, 0.63)); hatch(ml, a[0], a[1], b[0], b[1], M['ink_light'], step=0.02)
+    text(coll, 'DETALIU CORNIȘĂ', cx - r - 0.06, cy - 0.27, 0.05, M['ink'], rot=math.pi / 2)
+    # graphic scale and notes above the title block
+    gx, gy = W2 - 1.9, -H2 + 0.75
+    for i in range(6):
+        (mf if i % 2 == 0 else ml).box(gx + i * 0.12, gy, Z0 + 0.0003, gx + (i + 1) * 0.12, gy + 0.03, Z0 + 0.0005, M['ink_fill']) if i % 2 == 0 else None
+    mb.rect(gx, gy, gx + 0.72, gy + 0.03, 0.004, M['ink'])
+    text(coll, 'SCARA GRAFICĂ', gx + 0.8, gy - 0.002, 0.045, M['ink'])
+    notes(ml, gx, gy + 0.16, 1.7, 3, M, seed=11)
+    # small cross-reference bubbles on the plan
+    for (x, z, lab) in ((-150, -175, '1'), (150, 200, '2')):
+        mb.circle(bx(x), by(z), 0.06, 0.005, M['ink']); mb.line((bx(x) - 0.06, by(z)), (bx(x) + 0.06, by(z)), 0.004, M['ink'])
+        text(coll, lab, bx(x), by(z) + 0.008, 0.04, M['ink'], align='CENTER')
 
 def text(coll, body, x, y, size, m, align='LEFT', rot=0.0):
     cu = bpy.data.curves.new('T', 'FONT'); cu.body = body; cu.size = size; cu.align_x = align
@@ -704,6 +877,10 @@ def build_site(M, coll, rng):
             if k not in hs: continue
             a = math.radians(ang + k * 17)
             crane(mb, bx(x), by(z), Z0, hs[k], L, a, M, trolley=0.45 + 0.08 * k % 0.4)
+        if k == 4:
+            # the crane closest to the viewer carries the visit: they look at the central tower
+            cx, cy = bx(152), by(92)
+            visit_platform(mb, cx, cy, M, (bx(0), by(48)))
         if mb.v: staged(mb.build(f'Cranes_S{k}', coll), k, k)
 
         # workers, vehicles, materials
@@ -829,6 +1006,41 @@ def setup_render(sc):
     cam = bpy.data.cameras.new('Camera'); cam.lens = 50
     co = bpy.data.objects.new('Camera', cam); sc.collection.objects.link(co); sc.camera = co
     aim(co, (-0.25, -6.5, 4.0), (0.05, -0.1, 0.15)); cam.lens = 36
+    setup_glow(sc)
+    # close-up of the visit on the crane (stage 4), for a detail image
+    cx, cy = bx(152), by(92)
+    d = (Vector((bx(0), by(48))) - Vector((cx, cy))).normalized(); c = Vector((cx, cy)) + d * 0.1
+    tgt = Vector((c.x, c.y, bz(50) + 0.04))
+    vc = bpy.data.cameras.new('CameraVisit'); vc.lens = 50
+    vo = bpy.data.objects.new('Camera_Visit', vc); sc.collection.objects.link(vo)
+    n = Vector((-d.y, d.x))
+    eye = tgt + (-n * 0.5 - d * 0.14).to_3d() + Vector((0, 0, 0.14))
+    aim(vo, tuple(eye), tuple(tgt + (d * 0.12).to_3d() + Vector((0, 0, -0.01))))
+    vc.lens = 38
+    vc.dof.use_dof = True; vc.dof.focus_distance = (Vector(vo.location) - tgt).length; vc.dof.aperture_fstop = 1.4
+
+def setup_glow(sc, strength=2.2, size=0.6):
+    """Soft glow around the drawing lines. Only emissive surfaces feed the bloom, so the white paper stays clean."""
+    vl = sc.view_layers[0]; vl.use_pass_emit = True
+    tree = bpy.data.node_groups.get('Glow') or bpy.data.node_groups.new('Glow', 'CompositorNodeTree')
+    tree.nodes.clear()
+    if not any(i.in_out == 'OUTPUT' for i in tree.interface.items_tree):
+        tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    rl = tree.nodes.new('CompositorNodeRLayers')
+    gl = tree.nodes.new('CompositorNodeGlare')
+    gl.inputs['Type'].default_value = 'Bloom'; gl.inputs['Quality'].default_value = 'High'
+    gl.inputs['Threshold'].default_value = 0.0; gl.inputs['Strength'].default_value = strength
+    gl.inputs['Size'].default_value = size
+    tree.links.new(rl.outputs['Emission'], gl.inputs['Image'])
+    mix = tree.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'ADD'
+    mix.inputs['Factor'].default_value = 1.0
+    tree.links.new(rl.outputs['Image'], mix.inputs['A'])
+    tree.links.new(gl.outputs['Glare'] if 'Glare' in gl.outputs else gl.outputs[0], mix.inputs['B'])
+    out = tree.nodes.new('NodeGroupOutput')
+    tree.links.new(mix.outputs['Result'], out.inputs[0])
+    sc.compositing_node_group = tree
+    try: sc.render.use_compositing = True
+    except Exception: pass
 
 def aim(co, loc, target):
     co.location = loc
@@ -841,6 +1053,11 @@ def render_stages(out=f'{ROOT}/blender/renders', prefix='stage'):
         set_stage(k)
         sc.render.filepath = f'{out}/{prefix}-{k}.png'
         bpy.ops.render.render(write_still=True)
+    # the close-up of the visit, paired with Picture14
+    main = sc.camera; sc.camera = bpy.data.objects['Camera_Visit']; set_stage(4)
+    sc.render.filepath = f'{out}/{prefix}-4-visit.png'
+    bpy.ops.render.render(write_still=True)
+    sc.camera = main
     print('rendered to', out)
 
 if __name__ == '__main__' or True:
