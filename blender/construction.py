@@ -1442,7 +1442,7 @@ def build_photos(M, coll):
     return centre
 
 # light levels (W; the world's strength), kept together so the balance between model and photo is easy to tune
-LIGHT = dict(sun=3.5, pool=1500, fill=24, rim=220, photo=28, world=0.10)
+LIGHT = dict(sun=6.0, pool=2400, fill=110, rim=260, photo=55, world=0.35)
 
 def setup_render(sc, board):
     sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
