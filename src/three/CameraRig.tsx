@@ -299,6 +299,8 @@ export function CameraRig() {
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      // A video, photo or model open full size keeps its keys (← → seek a video), as `director.ts` does.
+      if (document.querySelector('dialog[open]')) return
       const target = event.target
       if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
       if ((event.key === '+' || event.key === '=' || event.key === '-') && canOrbit()) {

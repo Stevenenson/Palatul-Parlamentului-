@@ -12,7 +12,7 @@ export function ZoomControl() {
   const hidden = kind === 'room' || !usable
 
   return (
-    <div className="zoom" data-hidden={hidden || undefined} role="group" aria-label="Apropierea machetei">
+    <div className="zoom" data-hidden={hidden || undefined} data-stop={kind} role="group" aria-label="Apropierea machetei">
       <button type="button" className="zoom__btn" aria-label="Zoom in" disabled={hidden} onClick={() => zoomBy(ZOOM_STEP)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />

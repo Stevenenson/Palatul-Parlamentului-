@@ -138,8 +138,14 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
       {/* Cititorul de ecran anunță filmarea nouă cu titlu și descriere, nu doar numărul ei. */}
       <div aria-live="polite">
         <h3>{recording.title}</h3>
-        {recording.who && <p className="recording__who">{recording.who}</p>}
-        {recording.text && <p className="recording__text">{recording.text}</p>}
+        {/* Without the 3D scene the 1:1 models have no model on screen: nothing is said about it then. */}
+        {recording.who && !(failed && recording.model) && <p className="recording__who">{recording.who}</p>}
+        {recording.text && (
+          <p className="recording__text">
+            {recording.text}
+            {recording.model && !failed && ' Drag the model to turn it, click it to open it.'}
+          </p>
+        )}
         {recording.source && (
           <a className="link recording__source" href={recording.source.url} target="_blank" rel="noreferrer">
             Source: {recording.source.label}
@@ -161,17 +167,20 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
           <Icon d={ICONS.previous} />
         </button>
         <ol className="dots">
-          {room.recordings.map((item, i) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={item.overview ? 'dot dot--overview' : 'dot'}
-                aria-label={`${item.overview ? 'The board' : `${Noun} ${i - leading + 1}`}: ${item.title}`}
-                aria-current={i === current ? 'true' : undefined}
-                onClick={() => showRecording(index, i)}
-              />
-            </li>
-          ))}
+          {room.recordings.map((item, i) =>
+            // Without the 3D scene there is no board: its dot would only fall through to photo 1.
+            failed && item.overview ? null : (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={item.overview ? 'dot dot--overview' : 'dot'}
+                  aria-label={`${item.overview ? 'The board' : `${Noun} ${i - leading + 1}`}: ${item.title}`}
+                  aria-current={i === current ? 'true' : undefined}
+                  onClick={() => showRecording(index, i)}
+                />
+              </li>
+            ),
+          )}
         </ol>
         <button
           type="button"

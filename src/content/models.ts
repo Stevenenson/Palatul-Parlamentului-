@@ -65,8 +65,10 @@ export function modelRecordings(): Recording[] {
   return MODEL_PIECES.map((piece) => ({
     id: `machete-${piece.id}`,
     title: piece.title,
-    who: piece.credit,
-    text: `${piece.photo} The model beside it is an illustration: drag it to turn it, click to open it.`,
+    // Shown even on short screens, where the card hides its text: the model is said to be an illustration.
+    who: piece.credit ? `${piece.credit} · The model is an illustration` : 'The model is an illustration made for this site',
+    // The card adds how to handle the model, only where the 3D scene runs (`RecordingCard`).
+    text: piece.photo,
     media: { kind: 'image', src: pieceImage(piece) },
     demo: false,
     model: piece.model,

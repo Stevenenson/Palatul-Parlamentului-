@@ -165,8 +165,10 @@ try {
     // Arriving goes straight to photo 1. The room shows only the board: the panel and the card step aside, and the
     // way on is the ← → buttons on the photo's red pins.
     expect((await text('#demolarile .recording__count')) === 'Photo 1 of 4', 'the room does not open on photo 1')
-    expect(!(await page.locator('#demolarile .panel').isVisible()), 'the room panel is still on screen')
-    expect(!(await page.locator('#demolarile .recording__top').isVisible()), 'the card is still on screen')
+    // Unseen (opacity 0) but still reachable by Tab, which shows them.
+    const seen = (selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).opacity !== '0', selector)
+    expect(!(await seen('#demolarile .panel')), 'the room panel is still on screen')
+    expect(!(await seen('#demolarile .recording')), 'the card is still on screen')
     const back = page.locator('#demolarile .boardnav__step').first()
     const next = page.locator('#demolarile .boardnav__step').nth(1)
     await next.waitFor({ state: 'visible', timeout: 8000 })

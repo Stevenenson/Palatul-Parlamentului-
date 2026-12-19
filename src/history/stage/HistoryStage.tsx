@@ -92,15 +92,25 @@ function Story({ labels }: Props) {
     if (moved) gl.shadowMap.needsUpdate = true
 
     // Etichetele urmează pe ecran punctele lor de pe machetă.
-    labels.current?.forEach((label, i) => {
-      if (!label) return
+    const placed = (labels.current ?? []).map((label, i) => {
+      if (!label) return null
       projected.copy(anchors[i]).project(camera)
-      const x = (projected.x * 0.5 + 0.5) * size.width
-      const y = (-projected.y * 0.5 + 0.5) * size.height
-      const shift = LABELS[i].side === 'left' ? '-100%' : '-50%'
-      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shift}, -50%)`
-      label.style.opacity = amountOf(state, LABELS[i].layer).toFixed(3)
+      return { label, i, x: (projected.x * 0.5 + 0.5) * size.width, y: (-projected.y * 0.5 + 0.5) * size.height }
     })
+    // The registers' labels sit left of their line: on a narrow screen the three steps come close together, so they
+    // are kept at least a label's height apart (from the top down) and inside the screen's left edge.
+    const left = placed.filter((p): p is NonNullable<typeof p> => p !== null && LABELS[p.i].side === 'left').sort((a, b) => a.y - b.y)
+    for (let k = 0; k < left.length; k++) {
+      const item = left[k]
+      item.x = Math.max(item.x, item.label.offsetWidth + 6)
+      if (k > 0) item.y = Math.max(item.y, left[k - 1].y + left[k - 1].label.offsetHeight + 3)
+    }
+    for (const item of placed) {
+      if (!item) continue
+      const shift = LABELS[item.i].side === 'left' ? '-100%' : '-50%'
+      item.label.style.transform = `translate(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px) translate(${shift}, -50%)`
+      item.label.style.opacity = amountOf(state, LABELS[item.i].layer).toFixed(3)
+    }
 
     // Primele cadre: luminile își fac harta de umbre, efectele își încarcă shaderele.
     if (warm.current > 0) warm.current -= 1

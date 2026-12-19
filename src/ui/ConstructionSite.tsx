@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react'
 import { CONSTRUCTION_STAGES, stageImage } from '../content/construction'
 import type { RoomSpec } from '../content/rooms'
 import { ARCHIVE } from '../content/stops'
@@ -8,6 +8,19 @@ import { useTour, wrapIndex } from '../state/tour'
 const COUNT = CONSTRUCTION_STAGES.length
 /** Portrait screens get the building alone, with the photo below it; the same query picks the image. */
 const PORTRAIT = '(max-aspect-ratio: 1/1)'
+const portraitQuery = window.matchMedia(PORTRAIT)
+const onPortraitChange = (notify: () => void) => {
+  portraitQuery.addEventListener('change', notify)
+  return () => portraitQuery.removeEventListener('change', notify)
+}
+
+/**
+ * Whether the screen is upright. Chosen in script, not with `<picture><source media>`: React sets the `<img>`'s
+ * sources before it is inside the `<picture>`, so the browser fetched the landscape files too on every phone.
+ */
+function usePortrait() {
+  return useSyncExternalStore(onPortraitChange, () => portraitQuery.matches)
+}
 
 /**
  * "The construction": one screen, like the other rooms, so a scroll goes straight on to the next room. The
@@ -20,6 +33,7 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const stage = useTour((s) => wrapIndex(s.recording[index], COUNT))
+  const portrait = usePortrait()
   const titleId = `${room.id}-titlu`
 
   const goTo = (i: number) => useTour.getState().showRecording(index, i)
@@ -56,16 +70,18 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
             const files = stageImage(i + 1)
             return (
               <picture key={item.id}>
-                <source media={PORTRAIT} srcSet={files.phone} />
                 <img
-                  className="site__layer"
-                  srcSet={`${files.medium} 1280w, ${files.wide} 1920w`}
-                  sizes="100vw"
-                  src={files.medium}
-                  alt={i === stage ? `Illustrated model, stage ${i + 1} of ${COUNT}: ${item.model}` : ''}
-                  aria-hidden={i === stage ? undefined : true}
+                  key={portrait ? 'phone' : 'wide'}
+                  // `loading` before the sources: the attributes are set in this order, and a source set first starts
+                  // the download before the image is known to be lazy.
                   loading={i < 2 ? 'eager' : 'lazy'}
                   decoding="async"
+                  className="site__layer"
+                  sizes={portrait ? undefined : '100vw'}
+                  srcSet={portrait ? undefined : `${files.medium} 1280w, ${files.wide} 1920w`}
+                  src={portrait ? files.phone : files.medium}
+                  alt={i === stage ? `Illustrated model, stage ${i + 1} of ${COUNT}: ${item.model}` : ''}
+                  aria-hidden={i === stage ? undefined : true}
                   style={{ opacity: i <= stage ? 1 : 0 }}
                 />
               </picture>

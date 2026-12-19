@@ -307,7 +307,9 @@ export function Holograms() {
   return (
     <>
       {ROOMS.map((room, index) =>
-        room.hologram.kind === 'board' ? (
+        // The construction room is a page of its own over the scene (`ConstructionSite`, opaque): its hologram would
+        // never be seen, yet would download every stage's large image (also on phones, which show other files).
+        room.id === 'constructia' ? null : room.hologram.kind === 'board' ? (
           <group key={room.id}>
             <DemolitionBoardMesh room={room} index={index} />
             <ArchiveLights room={room} index={index} />

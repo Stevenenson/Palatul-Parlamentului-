@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { CHURCHES } from '../content/churches'
 import { ALL_LABELS } from '../content/city'
 import { PAST_SOURCE, PAST_TEXT, PLAN_1911, PORTMANTEAU } from '../content/past'
-import { PALACE_FACTS, ROOMS } from '../content/rooms'
+import { PALACE_FACTS } from '../content/rooms'
+import { PALACE_STOP, STOP_LIST } from '../content/stops'
 import { cityLabelElements } from '../state/cityLabels'
 import { useTour } from '../state/tour'
 import { closeChurch, openChurch } from './churches'
@@ -243,12 +244,15 @@ export function PalaceSection() {
           <h2 id="palat-titlu" className="hero__title" tabIndex={-1}>
             The palace, up close
           </h2>
-          <p className="lead">Turn the model, then go down through four halls and watch the videos in each.</p>
+          <p className="lead">
+            Turn the model, then go down through the archive and four halls, and watch the videos in each.
+          </p>
         </div>
 
         <div className="hero__foot">
           <div className="actions">
-            <a className="btn btn--primary" {...stopLink(ROOMS[0].id)}>
+            {/* The stop after the palace: the archive's first room. */}
+            <a className="btn btn--primary" {...stopLink(STOP_LIST[PALACE_STOP + 1].id)}>
               Start the tour
             </a>
             <a className="link" {...stopLink('harta')}>

@@ -42,7 +42,7 @@ function Figure({ figure }: { figure: HistoryFigure }) {
       </div>
       <figcaption>
         {figure.caption}{' '}
-        <a className="link" href={figure.source}>
+        <a className="link" href={figure.source} rel="noreferrer">
           Source
         </a>
       </figcaption>
@@ -75,6 +75,31 @@ export function HistoryPage() {
       }),
     [],
   )
+
+  // A link to a chapter (`/history/#capitol-…`, also from the tour and the old `/istorie/` address): the page is
+  // drawn by script after the browser looked for the anchor, so scroll to it here, and again once the fonts and the
+  // images have settled the layout. Not if the reader has scrolled meanwhile.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    if (!id) return
+    let moved = false
+    const onWheel = () => (moved = true)
+    window.addEventListener('wheel', onWheel, { passive: true, once: true })
+    window.addEventListener('touchstart', onWheel, { passive: true, once: true })
+    const go = () => {
+      if (!moved) document.getElementById(id)?.scrollIntoView({ block: 'start' })
+    }
+    go()
+    void document.fonts.ready.then(go)
+    const late = window.setTimeout(go, 900)
+    window.addEventListener('load', go, { once: true })
+    return () => {
+      window.clearTimeout(late)
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('touchstart', onWheel)
+      window.removeEventListener('load', go)
+    }
+  }, [])
 
   // Desenele se trasează o singură dată, când ajung în ecran.
   useEffect(() => {
@@ -202,7 +227,7 @@ export function HistoryPage() {
             <ul>
               {HISTORY_SOURCES.map((source) => (
                 <li key={source.url}>
-                  <a className="link" href={source.url}>
+                  <a className="link" href={source.url} rel="noreferrer">
                     {source.title}
                   </a>
                   , last edited on {source.edited}
@@ -221,7 +246,7 @@ export function HistoryPage() {
                 <li key={photo.src}>
                   {photo.author}, {photo.year}, {photo.license}
                   {photo.edit ? `; ${photo.edit}` : ''}.{' '}
-                  <a className="link" href={photo.source}>
+                  <a className="link" href={photo.source} rel="noreferrer">
                     The image’s page on Wikimedia Commons
                   </a>
                 </li>

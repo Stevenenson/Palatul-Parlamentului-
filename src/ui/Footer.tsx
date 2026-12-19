@@ -34,7 +34,7 @@ export function Footer({ page = 'tur' }: { page?: 'tur' | 'istorie' }) {
         </p>
         <p>
           City model (buildings, trees, paths, parks, water): map data ©{' '}
-          <a className="link" href="https://www.openstreetmap.org/copyright">
+          <a className="link" href="https://www.openstreetmap.org/copyright" rel="noreferrer">
             OpenStreetMap contributors
           </a>
           , under the ODbL. Heights missing from the data are estimated, all trees share one shape, and the
@@ -42,7 +42,7 @@ export function Footer({ page = 'tur' }: { page?: 'tur' | 'istorie' }) {
         </p>
         <p>
           The figures about the building come from the Romanian Wikipedia article{' '}
-          <a className="link" href="https://ro.wikipedia.org/wiki/Palatul_Parlamentului">
+          <a className="link" href="https://ro.wikipedia.org/wiki/Palatul_Parlamentului" rel="noreferrer">
             “Palatul Parlamentului”
           </a>
           , read in November 2026; where the article gives two values, we used the one in the introduction.{' '}

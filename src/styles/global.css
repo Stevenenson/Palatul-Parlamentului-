@@ -1486,7 +1486,8 @@ h2 {
   font-size: var(--size-small);
   font-weight: 600;
   white-space: nowrap;
-  transform: translateX(-50%);
+  /* --shift: slid sideways by the scene, to stay clear of another label or inside the screen. */
+  transform: translateX(calc(-50% + var(--shift, 0px)));
   pointer-events: auto;
   box-shadow: 0 10px 22px -14px rgb(23 25 29 / 0.5);
   transition:
@@ -1513,7 +1514,10 @@ h2 {
   left: -1px;
   bottom: 4px;
   width: 2px;
-  height: calc(var(--lift, 34px) - 4px);
+  /* Upright, or slanted towards a label the scene slid aside (--stem, --tilt). */
+  height: var(--stem, calc(var(--lift, 34px) - 4px));
+  transform: rotate(var(--tilt, 0deg));
+  transform-origin: 50% 100%;
   background: var(--accent);
 }
 
@@ -1530,13 +1534,13 @@ h2 {
 
 .pin:hover .pin__label,
 .pin[data-hover] .pin__label {
-  transform: translateX(-50%) translateY(-3px);
+  transform: translateX(calc(-50% + var(--shift, 0px))) translateY(-3px);
   background: var(--accent);
   color: #fff;
 }
 
 .pin:active .pin__label {
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(calc(-50% + var(--shift, 0px))) translateY(0);
 }
 
 .legend__item[data-hover] {
@@ -2224,6 +2228,11 @@ h2 {
     top: 58%;
   }
 
+  /* On the map the legend fills the lower half: the buttons would sit on it. Pinching still zooms. */
+  .zoom[data-stop='map'] {
+    display: none;
+  }
+
   .room__grid {
     flex-direction: column;
     justify-content: flex-end;
@@ -2428,12 +2437,21 @@ h2 {
 
 /*
  * The demolitions board, bare: the room's panel and card step aside so the photos fill the screen. They stay in the
- * page (hidden), for the section's name and the full-size photo's dialog, which is shown from inside the card.
+ * page, unseen but reachable: Tab still enters the room (and the tour flies to it), and whichever of the two holds
+ * the keyboard's focus shows itself. The full-size photo's dialog opens from inside the card, above everything.
  */
 .room--bare .panel,
 .room--bare .recording {
-  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+
+/* `:focus-visible`, not `:focus-within`: the focus a closed photo gives back after a tap must not show the card. */
+.room--bare .panel:has(:focus-visible),
+.room--bare .recording:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .room--bare .recording dialog {
@@ -2584,6 +2602,26 @@ h2 {
 
   .map .panel > p {
     display: none;
+  }
+}
+
+/* A short phone: the list tighter still, so the model keeps a strip above it. */
+@media (max-width: 700px) and (max-height: 700px) {
+  .map .legend__item {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+
+  .map .legend__title {
+    margin-top: 6px;
+  }
+
+  .map .legend {
+    margin-top: 8px;
+  }
+
+  .map .panel h2 {
+    font-size: 1.5rem;
   }
 }
 
@@ -3109,11 +3147,17 @@ h2 {
   color: #fff;
   box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.8);
   visibility: hidden;
+  opacity: 0;
   pointer-events: auto;
   cursor: pointer;
   transition:
+    opacity 0.3s var(--ease) 0.12s,
     background-color var(--t-1) var(--ease),
     border-color var(--t-1) var(--ease);
+}
+
+.exhibitnav__step[data-on] {
+  opacity: 1;
 }
 
 .exhibitnav__step:hover {
@@ -3170,5 +3214,128 @@ h2 {
 @media (min-width: 761px) {
   #machetele .recording {
     width: min(660px, 46vw);
+  }
+}
+
+/*
+ * A phone held sideways (about 844 × 390): wide enough for the desktop layout, too short for it. A compact version:
+ * a lower top bar, a narrow hall card that keeps the figures inside "About" (as on the phone), the hall's switch to
+ * the right of it, a shorter video card, and the construction card cut to its stage and steps.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --bar: 48px;
+    --size-h1: 1.75rem;
+  }
+
+  /* (The construction room is a full-screen page of its own, with no padding.) */
+  .stop:not(.room--site) {
+    padding-block: calc(var(--bar) + 8px) 10px;
+  }
+
+  /* The palace: title, line and buttons; the figures and the drag hint would run into each other. */
+  .hero__facts,
+  .hint {
+    display: none;
+  }
+
+  .lead {
+    margin-top: 4px;
+    font-size: 1rem;
+  }
+
+  .stopnav__item {
+    height: 30px;
+  }
+
+  .panel {
+    width: min(300px, 38vw);
+    padding: 14px 16px 4px;
+  }
+
+  .panel h2 {
+    font-size: 1.375rem;
+  }
+
+  .panel .facts--lead,
+  .panel__map {
+    display: none;
+  }
+
+  .about .facts--phone {
+    display: flex;
+    margin-top: 2px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .about__map {
+    display: inline-flex;
+  }
+
+  .panel .about {
+    margin-top: 8px;
+  }
+
+  /* Model / Real hall 360°: at the top right, clear of the hall card. */
+  .view {
+    left: auto;
+    right: calc(var(--edge) + 44px);
+    justify-items: end;
+    transform: none;
+  }
+
+  .recording {
+    width: min(380px, 44vw);
+    padding: 10px 8px 4px 14px;
+  }
+
+  .recording h3 {
+    font-size: 1rem;
+  }
+
+  /* The construction card: the stage, its line and the steps; the photo's caption and the room's note stay out. */
+  .site__card {
+    bottom: 10px;
+    max-height: calc(100svh - var(--bar) - 20px);
+    overflow-y: auto;
+  }
+
+  .site__photo figcaption,
+  .site__note {
+    display: none;
+  }
+
+  .site__photo {
+    padding-top: 4px;
+  }
+
+  /* The map: the model has little height, so the pins show their numbers only (as on the phone) and the legend
+     one line per room. */
+  .pin__label {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .pin__name {
+    display: none;
+  }
+
+  .pin__number {
+    width: 30px;
+    height: 30px;
+    margin-left: 0;
+    font-size: 0.75rem;
+  }
+
+  .map .legend__note,
+  .map .panel > p {
+    display: none;
+  }
+
+  .map .legend__item {
+    min-height: 36px;
+    padding-block: 2px;
   }
 }

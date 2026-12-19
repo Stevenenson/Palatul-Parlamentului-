@@ -362,7 +362,8 @@ export type ModelMaterials = Record<Finish, MeshStandardMaterial> & {
 export function createModelMaterials(gl: WebGLRenderer): ModelMaterials {
   const pmrem = new PMREMGenerator(gl)
   const room = new RoomEnvironment()
-  const environment = pmrem.fromScene(room, 0.04).texture
+  const target = pmrem.fromScene(room, 0.04)
+  const environment = target.texture
   room.dispose()
   pmrem.dispose()
   const marbleMap = marbleTexture()
@@ -380,7 +381,7 @@ export function createModelMaterials(gl: WebGLRenderer): ModelMaterials {
     ...materials,
     dispose: () => {
       for (const material of Object.values(materials)) material.dispose()
-      environment.dispose()
+      target.dispose()
       marbleMap.dispose()
       shadowMap.dispose()
     },

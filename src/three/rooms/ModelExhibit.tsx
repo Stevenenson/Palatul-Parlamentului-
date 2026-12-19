@@ -22,6 +22,7 @@ import { swipeCancel } from '../../state/swipe'
 import { exhibitButtons } from '../../state/exhibitNav'
 import { live, useTour, wrapIndex } from '../../state/tour'
 import { containFit } from '../hologram/hologramMaterial'
+import { NARROW_WIDTH } from '../poses'
 import { BASE, buildModel, createModelMaterials, FIT } from './plasterModels'
 
 /**
@@ -53,11 +54,25 @@ const PHOTO_SPOT = 16
  * plinth close to the camera in the lower left corner, where the room's panel would be (this room has none). Narrow
  * ones (phones): the photo across the top, the plinth in front of it to the left, its model just above the card.
  */
-function layoutFor(room: RoomSpec, narrow: boolean) {
+function layoutFor(room: RoomSpec, narrow: boolean, width: number, height: number) {
   const [, hy, hz] = room.hologram.at
+  // Short screens (a small phone, a phone held sideways): the top bar takes more of the height, so the photo is a
+  // little smaller and lower, its top clear of the bar.
+  const tight = MathUtils.clamp((narrow ? 760 - height : 720 - height) / 330, 0, 1)
+  // Narrow but less tall screens (a narrow window, a small tablet upright) keep the phone's view across, so they see
+  // less in height: the photo shrinks towards the point the camera looks at, and the plinth steps back (higher on the
+  // screen), so both keep their places above the card. 1 on a phone (390 × 844).
+  const fit = MathUtils.clamp(0.462 / Math.max(0.1, width / Math.max(1, height)), 0.6, 1)
+  const look = 2.55
   return narrow
-    ? { photo: { x: 0, y: 4.0, z: hz, w: 7.0, h: 4.6 }, plinth: { x: -0.55, z: -6.6, h: 1.45, scale: 1.4 } }
-    : { photo: { x: 0, y: hy, z: hz, w: room.hologram.width, h: 3.4 }, plinth: { x: -2.0, z: -8.9, h: 1.05, scale: 1.6 } }
+    ? {
+        photo: { x: 0, y: look + (4.0 - 0.45 * tight - look) * fit, z: hz, w: 7.0 * fit, h: 4.6 * (1 - 0.18 * tight) * fit },
+        plinth: { x: -0.55 * fit, z: -6.6 - 3.2 * (1 - fit), h: 1.45, scale: 1.4 },
+      }
+    : {
+        photo: { x: 0, y: hy - 0.3 * tight, z: hz, w: room.hologram.width, h: 3.4 * (1 - 0.2 * tight) },
+        plinth: { x: -2.0, z: -8.9, h: 1.05, scale: 1.6 },
+      }
 }
 
 /** The shortest distance from the slide position to slide `i`, counted around the ring of `count` slides. */
@@ -106,7 +121,11 @@ function createPrintMaterial() {
       void main() {
         vec3 a = sampleFit(mapA, fitA);
         vec3 b = sampleFit(mapB, fitB);
-        gl_FragColor = vec4(mix(a, b, shift), 1.0);
+        // Through the paper of the mount, not a double exposure: the old photo fades out in the first half of the
+        // change, the new one in during the second.
+        float outA = 1.0 - smoothstep(0.0, 0.5, shift);
+        float inB = smoothstep(0.5, 1.0, shift);
+        gl_FragColor = vec4(mount * (1.0 - outA - inB) + a * outA + b * inB, 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -130,8 +149,9 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
   const gl = useThree((three) => three.gl)
   const camera = useThree((three) => three.camera)
   const projected = useMemo(() => new Vector3(), [])
-  const narrow = size.width / Math.max(1, size.height) < 0.8
-  const layout = layoutFor(room, narrow)
+  // The same rule as the card's phone layout (CSS) and the camera's framing (`framingAt`): by width.
+  const narrow = size.width <= NARROW_WIDTH
+  const layout = layoutFor(room, narrow, size.width, size.height)
   const [fx, fy, fz] = room.floor
   const top = fy + layout.plinth.h
 
@@ -143,11 +163,13 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
       photo.texture = loader.load(recording.media.src, (texture) => {
         const image = texture.image as { width: number; height: number }
         if (image.height > 0) photo.aspect = image.width / image.height
+        // Sent to the GPU now, not on the first change to this photo (a stutter in the middle of the blend).
+        gl.initTexture(texture)
       })
       photo.texture.colorSpace = SRGBColorSpace
       return photo
     })
-  }, [recordings])
+  }, [recordings, gl])
   useEffect(
     () => () => {
       for (const photo of photos) photo.texture.dispose()
@@ -281,7 +303,11 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
       visible = projected.z < 1
     }
     const state = visible ? 'visible' : 'hidden'
-    if (button.style.visibility !== state) button.style.visibility = state
+    if (button.style.visibility !== state) {
+      button.style.visibility = state
+      // Fades in (CSS), so a last pixel of settling is not seen as a jump.
+      button.toggleAttribute('data-on', visible)
+    }
   }
 
   useFrame((_, delta) => {
@@ -338,9 +364,13 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
 
     // The ← → buttons, at the middle of the frame's left and right edges (outside it on wide screens, just inside on
     // phones, where the photo is as wide as the screen), shown once the tour has settled here.
-    const settled = here && store.settled && !store.flying && s.power > 0.9
+    // Placed at the widest of the photos' frames, so they hold still while one photo changes into another (a second
+    // tap lands where the first did), and shown only once the camera has come to rest here.
+    const settled = here && store.settled && !store.flying && s.power > 0.98 && Math.abs(live.t - stop) < 0.002
     const out = narrow ? ARROW_IN : ARROW_OUT
-    const edge = w / 2 + MOUNT + MOULDING + out
+    let widest = 0
+    for (const photo of photos) widest = Math.max(widest, fitted(photo.aspect)[0])
+    const edge = widest / 2 + MOUNT + MOULDING + out
     placeArrow(exhibitButtons.back, settled, photoX - edge, photoY, photoZ)
     placeArrow(exhibitButtons.next, settled, photoX + edge, photoY, photoZ)
 
@@ -352,8 +382,9 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
       if (!model) continue
       const near = MathUtils.clamp(1 - Math.abs(ringDistance(s.position, i, count)), 0, 1)
       const rise = MathUtils.smoothstep(near, 0.5, 1)
-      model.visible = rise > 0.002
-      model.scale.setScalar(Math.max(0.001, rise))
+      // Never hidden, only tiny: so every model's geometry and shaders are ready on the GPU from the start, and the
+      // first change to a model does not stutter.
+      model.scale.setScalar(Math.max(0.0001, rise))
       model.position.y = BASE.height / layout.plinth.scale
     }
   })
@@ -401,7 +432,7 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
                     ref={(item) => {
                       modelGroups.current[i] = item
                     }}
-                    visible={false}
+                    scale={0.0001}
                   >
                     {parts.map((part) => (
                       <mesh key={part.finish} geometry={part.geometry} material={finishes[part.finish]} castShadow />
@@ -417,7 +448,7 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
           onPointerDown={grabModel}
           onClick={clickModel}
           onPointerOver={() => (hover.current = 'model')}
-          onPointerOut={() => (hover.current = null)}
+          onPointerOut={() => hover.current === 'model' && (hover.current = null)}
         >
           <boxGeometry args={[(FIT.across + 0.06) * layout.plinth.scale, FIT.height * layout.plinth.scale, (FIT.across + 0.06) * layout.plinth.scale]} />
         </mesh>
@@ -435,7 +466,7 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
             material={print.material}
             onClick={clickPhoto}
             onPointerOver={() => (hover.current = 'photo')}
-            onPointerOut={() => (hover.current = null)}
+            onPointerOut={() => hover.current === 'photo' && (hover.current = null)}
           >
             <planeGeometry args={[1, 1]} />
           </mesh>

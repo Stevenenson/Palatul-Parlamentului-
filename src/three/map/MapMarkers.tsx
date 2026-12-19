@@ -22,15 +22,19 @@ const anchor = new Vector3()
 const screenX = ROOMS.map(() => 0)
 const screenY = ROOMS.map(() => 0)
 const lifts = ROOMS.map(() => 0)
+const shifts = ROOMS.map(() => 0)
 /** Lățimile etichetelor, măsurate o dată pentru fiecare lățime de fereastră. */
 const widths = ROOMS.map(() => 0)
 let widthsFor = 0
 const order = ROOMS.map((_, i) => i)
 /** Dreptunghiurile etichetelor deja așezate în cadrul curent: stânga, dreapta, sus, jos. */
-const placed = ROOMS.map(() => [0, 0, 0, 0])
+const placed = [...ROOMS, null].map(() => [0, 0, 0, 0])
 /** Înălțimea tijei și a etichetei, în pixeli (aceleași valori ca în CSS). */
 const LIFT = 34
 const LABEL = 44
+/** Labels stay below the top bar (by this margin) and inside the screen's sides. */
+const BELOW_BAR = 10
+const SIDE = 6
 
 export function MapMarkers() {
   const camera = useThree((state) => state.camera)
@@ -91,6 +95,18 @@ export function MapMarkers() {
     // care ar călca peste una deja așezată urcă pe o tijă mai lungă.
     order.sort((a, b) => screenY[b] - screenY[a])
     let count = 0
+    // The legend card is in the way too: labels keep off it where they can.
+    const card = document.querySelector('#harta .panel')?.getBoundingClientRect()
+    const barBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 56
+    const TOP = barBottom + BELOW_BAR
+    const hasCard = Boolean(card && card.width > 0)
+    if (card && hasCard) {
+      const slot = placed[count++]
+      slot[0] = card.left
+      slot[1] = card.right
+      slot[2] = card.top
+      slot[3] = card.bottom
+    }
     for (const i of order) {
       const pin = pinElements[i]
       if (!pin) continue
@@ -98,26 +114,58 @@ export function MapMarkers() {
         widths[i] = (pin.firstElementChild as HTMLElement).offsetWidth
       }
       const half = widths[i] / 2 + 5
-      let lift = LIFT
-      for (let attempt = 0; attempt < 5; attempt++) {
+      // Kept inside the screen's sides: the label slides along, its stem stays on the hall.
+      const inside = MathUtils.clamp(screenX[i], SIDE + half, size.width - SIDE - half) - screenX[i]
+      // The highest a label may go: its top under the top bar (never lower than the first step).
+      // (A hall right under the bar gets a shorter stem than usual.)
+      const highest = Math.max(10, screenY[i] - TOP - LABEL - 5)
+      // A hall already under the card (a narrow screen) keeps its label close by, over the card, rather than on a long
+      // stem across it.
+      const under =
+        card !== undefined &&
+        hasCard &&
+        screenX[i] > card.left &&
+        screenX[i] < card.right &&
+        screenY[i] > card.top &&
+        screenY[i] < card.bottom
+      const first = hasCard && under ? 1 : 0
+      const clashes = (lift: number, shift: number) => {
+        const x = screenX[i] + shift
         const top = screenY[i] - lift - LABEL - 5
         const bottom = screenY[i] - lift + 5
-        let clash = false
-        for (let k = 0; k < count; k++) {
+        for (let k = first; k < count; k++) {
           const other = placed[k]
-          if (screenX[i] - half < other[1] && screenX[i] + half > other[0] && top < other[3] && bottom > other[2]) {
-            clash = true
+          if (x - half < other[1] && x + half > other[0] && top < other[3] && bottom > other[2]) return true
+        }
+        return false
+      }
+      // First up on a longer stem, as far as the top bar allows; then, at that height, to one side or the other.
+      let lift = Math.min(LIFT, highest)
+      let shift = inside
+      while (clashes(lift, shift) && lift + LABEL + 8 <= highest) lift += LABEL + 8
+      if (clashes(lift, shift)) {
+        const step = half * 2 + 4
+        for (const way of [1, -1, 2, -2]) {
+          const tried = MathUtils.clamp(screenX[i] + inside + way * step, SIDE + half, size.width - SIDE - half) - screenX[i]
+          if (!clashes(lift, tried)) {
+            shift = tried
             break
           }
         }
-        if (!clash) break
-        lift += LABEL + 8
       }
       const slot = placed[count++]
-      slot[0] = screenX[i] - half
-      slot[1] = screenX[i] + half
+      slot[0] = screenX[i] + shift - half
+      slot[1] = screenX[i] + shift + half
       slot[2] = screenY[i] - lift - LABEL - 5
       slot[3] = screenY[i] - lift + 5
+      if (Math.abs(shifts[i] - shift) > 0.5 || lifts[i] !== lift) {
+        shifts[i] = shift
+        pin.style.setProperty('--shift', `${shift.toFixed(1)}px`)
+        // A label slid aside keeps its stem: a slanted line from the hall up to the label's middle.
+        const rise = lift - 4
+        pin.style.setProperty('--stem', `${Math.hypot(shift, rise).toFixed(1)}px`)
+        pin.style.setProperty('--tilt', `${((Math.atan2(shift, rise) * 180) / Math.PI).toFixed(2)}deg`)
+      }
       if (lifts[i] !== lift) {
         lifts[i] = lift
         pin.style.setProperty('--lift', `${lift}px`)

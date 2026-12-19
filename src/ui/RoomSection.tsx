@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { lazy, Suspense, type CSSProperties } from 'react'
 import { ROOMS, type RoomSpec } from '../content/rooms'
 import { ARCHIVE } from '../content/stops'
 import { toRoman } from '../content/roman'
@@ -9,7 +9,8 @@ import { PhotoStrip } from './PhotoStrip'
 import { BoardNav } from './BoardNav'
 import { RecordingCard } from './RecordingCard'
 import { ConstructionSite } from './ConstructionSite'
-import { ModelViewer } from './ModelViewer'
+// The full-size model viewer needs three.js: loaded only when a model is opened, not with the page's text.
+const ModelViewer = lazy(() => import('./ModelViewer').then((module) => ({ default: module.ModelViewer })))
 import { ExhibitNav } from './ExhibitNav'
 
 /** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
@@ -31,6 +32,7 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
   // The 1:1 models room, with the 3D scene running: the photo takes the middle and the plinth the panel's corner, so
   // the panel steps aside (kept for screen readers' name of the section; it comes back without WebGL).
   const exhibit = room.hologram.kind === 'plinth' && !failed
+  const viewing = useTour((s) => !failed && room.recordings.some((item) => item.model && item.id === s.modelView))
 
   return (
     <section
@@ -128,7 +130,11 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
         </article>
         <RecordingCard room={room} index={index} />
       </div>
-      {!failed && room.recordings.some((item) => item.model) && <ModelViewer room={room} />}
+      {viewing && (
+        <Suspense fallback={null}>
+          <ModelViewer room={room} />
+        </Suspense>
+      )}
       {bare && <BoardNav room={room} index={index} />}
     </section>
   )
