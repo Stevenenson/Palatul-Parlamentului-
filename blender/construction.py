@@ -147,7 +147,10 @@ def photo_mat(name, path):
     nt = m.node_tree; b = bsdf(m)
     tex = nt.nodes.new('ShaderNodeTexImage')
     tex.image = bpy.data.images.load(path, check_existing=True)
-    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    # AgX (setup_render) washes out bright colours: a little more saturation brings the print back to the photo
+    hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 1.35
+    nt.links.new(tex.outputs['Color'], hs.inputs['Color'])
+    nt.links.new(hs.outputs['Color'], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = 0.45
     return m, tex.image
 
@@ -1412,7 +1415,7 @@ def build_photos(M, coll):
         m, img = photo_mat(f'Photo{i + 1}', f'{ROOT}/Poze Constructie/{fname}')
         bs = bsdf(m)
         bs.inputs['Roughness'].default_value = 0.85   # a matte print, lit from the front by PhotoLight: no glare, no glow
-        bs.inputs['Specular IOR Level'].default_value = 0.2
+        bs.inputs['Specular IOR Level'].default_value = 0.0  # no sheen: the light sits right in front
         w, h = img.size
         W = min(BOXW, BOXH * w / h); H = W * h / w
         mb = MB([M['frame']])
@@ -1438,6 +1441,9 @@ def build_photos(M, coll):
         staged(o, i + 1, i + 1)
     return centre
 
+# light levels (W; the world's strength), kept together so the balance between model and photo is easy to tune
+LIGHT = dict(sun=3.5, pool=1500, fill=24, rim=220, photo=28, world=0.10)
+
 def setup_render(sc, board):
     sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
     try:
@@ -1451,7 +1457,7 @@ def setup_render(sc, board):
     w = sc.world or bpy.data.worlds.new('World'); sc.world = w; w.use_nodes = True
     nt = w.node_tree
     bg = next(n for n in nt.nodes if n.type == 'BACKGROUND')
-    bg.inputs['Color'].default_value = (0.10, 0.13, 0.18, 1); bg.inputs['Strength'].default_value = 0.22
+    bg.inputs['Color'].default_value = (0.08, 0.11, 0.16, 1); bg.inputs['Strength'].default_value = LIGHT['world']
     out = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD')
     for n in [n for n in nt.nodes if n.type == 'PRINCIPLED_VOLUME']: nt.nodes.remove(n)
     vol = nt.nodes.new('ShaderNodeVolumePrincipled')
@@ -1465,18 +1471,29 @@ def setup_render(sc, board):
         o = bpy.data.objects.new(name, L); o.location = loc; sc.collection.objects.link(o)
         o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         return o
+    # Low-key: the room is dim, so the hanging photo, lit on its own, is the brightest thing in the frame.
     # key: a low warm sun from behind the palace, on the left: long shadows towards the viewer, lit edges
-    sun = light('Sun', 'SUN', (-8, -1.5, 2.0), 6.0, (1.0, 0.68, 0.4))
+    sun = light('Sun', 'SUN', (-8, -1.5, 2.0), LIGHT['sun'], (1.0, 0.66, 0.38))
     sun.data.angle = math.radians(2.5)
-    # a warm pool of light over the model, falling off towards the edges of the desk
-    light('Pool', 'SPOT', (-1.6, -0.8, 5.0), 1400, (1.0, 0.84, 0.66), size=1.0, target=(PX + 0.1, PY, 0))
-    bpy.data.lights['Pool'].spot_size = math.radians(42); bpy.data.lights['Pool'].spot_blend = 0.9
-    # cool fill from the camera side, and a cold rim from the back right
-    light('Fill', 'AREA', (4, -5, 2.5), 55, (0.62, 0.74, 1.0), size=6, target=(PX, PY, 0.3))
-    light('Rim', 'AREA', (2.5, 5, 2.0), 260, (0.7, 0.82, 1.0), size=3, target=(PX, PY, 0.4))
-    # a soft light on the hanging photo, so it can always be read
+    # a warm pool of light on the palace, falling off well before the edges of the sheet
+    light('Pool', 'SPOT', (-1.6, -0.8, 5.0), LIGHT['pool'], (1.0, 0.84, 0.66), size=1.0, target=(PX + 0.1, PY, 0))
+    bpy.data.lights['Pool'].spot_size = math.radians(34); bpy.data.lights['Pool'].spot_blend = 1.0
+    # a faint cool fill from the camera side, and a cold rim from the back right that outlines the cranes
+    light('Fill', 'AREA', (4, -5, 2.5), LIGHT['fill'], (0.62, 0.74, 1.0), size=6, target=(PX, PY, 0.3))
+    light('Rim', 'AREA', (2.5, 5, 2.0), LIGHT['rim'], (0.7, 0.82, 1.0), size=3, target=(PX, PY, 0.4))
+    # the hanging photo: a panel of light the board's size just in front of it, with a narrow spread, so the print
+    # is lit evenly to its corners and almost nothing spills on the model
     f, r, u, fh, rh, cam = camera_frame()
-    light('PhotoLight', 'AREA', tuple(board - f * 0.9 + u * 0.5 - r * 0.2), 150, (1.0, 0.97, 0.93), size=1.4, target=tuple(board))
+    halfw = photo_rig()[1]
+    at = board - fh * 0.32
+    pl = light('PhotoLight', 'AREA', tuple(at), LIGHT['photo'], (1.0, 0.96, 0.9), target=tuple(board))
+    pl.data.shape = 'RECTANGLE'; pl.data.size = halfw * 0.75; pl.data.size_y = halfw * 0.56
+    pl.data.spread = math.radians(40)
+    # light linking: this light reaches the boards and nothing else, so the ground under them stays dark
+    lit = bpy.data.collections.get('PhotoLit') or bpy.data.collections.new('PhotoLit')
+    for o in bpy.data.objects:
+        if o.name.startswith('Board_') and o.name not in lit.objects: lit.objects.link(o)
+    pl.light_linking.receiver_collection = lit
     # the main camera, with a shallow depth of field like a lens close to a model
     cam_d = bpy.data.cameras.new('Camera'); cam_d.lens = CAM_LENS
     co = bpy.data.objects.new('Camera', cam_d); sc.collection.objects.link(co); sc.camera = co

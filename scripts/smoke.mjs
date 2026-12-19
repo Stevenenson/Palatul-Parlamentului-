@@ -433,7 +433,7 @@ try {
     })
   })
 
-  await check('the construction room grows while the page scrolls; its steps and ← → move between stages', async () => {
+  await check('the construction room is one screen; its steps and ← → move between stages', async () => {
     const i = sections.indexOf('constructia')
     const step = () => page.evaluate(() => document.querySelector('#constructia .site__step span').textContent.trim())
     const reach = (n) =>
@@ -443,13 +443,8 @@ try {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[i])
     await waitForCamera(page)
     expect((await step()) === 'Stage 1 of 5', `the room opens on „${await step()}”`)
-    await page.evaluate(() => {
-      const el = document.getElementById('constructia')
-      window.scrollTo(0, window.scrollY + (el.getBoundingClientRect().height - window.innerHeight) * 0.5)
-    })
-    await reach(3)
-    const t = await page.evaluate(() => window.__tour.live.tTarget)
-    expect(Math.abs(t - i) < 0.01, `the tour left the room while it scrolled (t=${t})`)
+    const extra = await page.evaluate(() => document.getElementById('constructia').getBoundingClientRect().height - window.innerHeight)
+    expect(Math.abs(extra) < 2, `the room is taller than the screen by ${extra}px: a scroll would stay in it`)
     await page.click('#constructia .site__steps li:nth-child(5) button')
     await reach(5)
     await page.evaluate(() => document.activeElement.blur())

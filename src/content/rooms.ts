@@ -284,8 +284,8 @@ export const ROOMS: RoomSpec[] = [
   },
   {
     // A virtual room for the construction that came after the demolitions, in the front-west pavilion, the mirror of
-    // the demolitions room. The page shows it as a tall section of its own (`ConstructionSite.tsx`): an illustrated
-    // model that grows in five stages while the page scrolls, each next to an archive photo (`construction.ts`).
+    // the demolitions room. The page shows it as a section of its own (`ConstructionSite.tsx`): an illustrated
+    // model that grows in five stages (steps, ← →, swipe), each next to an archive photo (`construction.ts`).
     id: 'constructia',
     name: 'The construction',
     note: 'A virtual room, not a hall of the palace',
