@@ -3,6 +3,7 @@ import {
   type BufferGeometry,
   CircleGeometry,
   CylinderGeometry,
+  DoubleSide,
   LatheGeometry,
   Mesh,
   MeshBasicMaterial,
@@ -37,6 +38,8 @@ export const MATERIALS = {
   gold: new MeshStandardMaterial({ color: '#d9c28c', roughness: 0.45, metalness: 0.35 }),
   /** Heavy curtains at the windows: a muted deep red. */
   drape: new MeshStandardMaterial({ color: '#8e4436', roughness: 0.95 }),
+  /** Stage curtains (the Union Hall's screen): a theatre red, folded surfaces seen from both sides. */
+  velvet: new MeshStandardMaterial({ color: '#8f1622', roughness: 0.78, side: DoubleSide }),
   /** Ferestre, luminatoare și becuri: lumină proprie, fără umbrire. */
   glow: new MeshBasicMaterial({ color: '#fffaf0' }),
   sky: new MeshBasicMaterial({ color: '#eef4f7' }),
@@ -112,6 +115,37 @@ export function column(radius: number, h: number, x: number, z: number, segments
     cylinder(r * 1.25, 0.35, x, h - 0.9, z, segments),
     box(r * 2.8, 0.55, r * 2.8, x, h - 0.55, z),
   ]
+}
+
+/**
+ * A pleated curtain on an end wall (`x` = the plane it hangs in), facing +x. `s` runs across the curtain from 0 to 1,
+ * `t` up from its foot to its top; `edges(t)` gives the two z edges at height t (a tied-back curtain narrows at the
+ * tie and flares below it), `bottom(s)` the height of its lower hem (a swagged valance dips between its swags).
+ * The folds are a sine in x, deeper where the cloth is gathered.
+ */
+export function pleatedDrape(
+  x: number,
+  top: number,
+  edges: (t: number) => [number, number],
+  bottom: (s: number) => number,
+  folds: number,
+  depth: number,
+) {
+  const across = Math.max(24, folds * 8)
+  const geometry = new PlaneGeometry(1, 1, across, 40)
+  const position = geometry.attributes.position
+  const [z0, z1] = edges(1)
+  const full = Math.abs(z1 - z0)
+  for (let i = 0; i < position.count; i++) {
+    const s = position.getX(i) + 0.5
+    const t = position.getY(i) + 0.5
+    const [a, b] = edges(t)
+    const gather = Math.sqrt(full / Math.max(0.2, Math.abs(b - a)))
+    const y0 = bottom(s)
+    position.setXYZ(i, x + depth * gather * Math.sin(s * folds * Math.PI * 2), y0 + (top - y0) * t, a + (b - a) * s)
+  }
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 /** Pardoseală: plan orizontal care privește în sus. */

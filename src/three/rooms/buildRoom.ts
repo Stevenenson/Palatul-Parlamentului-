@@ -13,6 +13,7 @@ import {
   floorFrame,
   floorPlane,
   onWall,
+  pleatedDrape,
   ring,
   sconce,
   wallBox,
@@ -210,14 +211,19 @@ function hall(parts: Parts, room: RoomSpec) {
   parts.add('gold', box(L - 3.4, 0.3, 0.4, 0, H - 0.5, nave / 2 - 0.8), box(L - 3.4, 0.3, 0.4, 0, H - 0.5, -nave / 2 + 0.8))
   for (const z of [nave / 2 + side / 2, -nave / 2 - side / 2]) addCoffers(parts, L, side, 0, sideHeight, z, 3)
 
-  // Colonadele care despart navele, cu antablamentul lor.
+  // Colonadele care despart navele, cu antablamentul lor. The two columns nearest the screen on each side are left
+  // out (at the user's request, so nothing stands in front of the picture), and the entablature stops at the first
+  // column that remains.
+  const firstColumn = -12
   for (const z of [nave / 2, -nave / 2]) {
-    for (let i = 0; i < 9; i++) {
+    for (let i = 2; i < 9; i++) {
       const x = -24 + i * 6
       parts.add('trim', ...column(0.62, sideHeight, x, z, 20))
     }
-    parts.add('trim', box(L, H - sideHeight, 1.5, 0, sideHeight, z))
+    const from = firstColumn - 0.9
+    parts.add('trim', box(L / 2 - from, H - sideHeight, 1.5, (from + L / 2) / 2, sideHeight, z))
   }
+  addStageCurtains(parts, room, L, H, D)
 
   // Covorul de 1.100 m² din partea centrală, with a gilded border and a central medallion.
   parts.add('accent', floorPlane(L - 10, nave - 3.4, 0, 0.05, 0))
@@ -248,6 +254,35 @@ function hall(parts: Parts, room: RoomSpec) {
   for (const z of [nave / 2 + side / 2, -nave / 2 - side / 2]) {
     for (let i = 0; i < 4; i++) addChandelier(parts, -18 + i * 12, sideHeight, z, 0.7, 2)
   }
+}
+
+/**
+ * Red stage curtains round the screen on the hall's end wall, as in a theatre or a cinema: a swagged valance above
+ * the frame, and a curtain on each side, tied back so that its inner edge never comes over the frame.
+ */
+function addStageCurtains(parts: Parts, room: RoomSpec, L: number, H: number, D: number) {
+  const { at, width } = room.hologram
+  const frameTop = at[1] - 0.25 + (width * 9) / 16 + 0.5
+  const clear = width / 2 + 0.25 + 0.3
+  const wall = -L / 2
+  const outer = D / 2 - 0.35
+  const tie = 0.32
+  const smooth = (a: number, b: number, t: number) => a + (b - a) * (t * t * (3 - 2 * t))
+  for (const sign of [-1, 1]) {
+    // From the top the cloth falls straight, then swings out to the tie; below the tie it flares a little.
+    const inner = (t: number) =>
+      t >= tie ? smooth(clear + 1.6, clear, (t - tie) / (1 - tie)) : smooth(clear + 0.9, clear + 1.6, t / tie)
+    const edges = (t: number): [number, number] => [sign * inner(t), sign * outer]
+    parts.add('velvet', pleatedDrape(wall + 0.75, H - 0.6, edges, () => 0, 9, 0.16))
+    // The tie-back: a gilded band round the gathered cloth.
+    const z = sign * (inner(tie) + outer) / 2
+    parts.add('gold', box(0.9, 0.22, Math.abs(outer - inner(tie)) + 0.2, wall + 0.75, tie * (H - 0.6) - 0.11, z))
+  }
+  // The valance: five swags across the wall, its hem dipping between them, just clear of the frame.
+  const swags = 5
+  const hem = (s: number) => frameTop + 0.15 + 0.45 * (1 - Math.abs(Math.sin(s * swags * Math.PI)))
+  parts.add('velvet', pleatedDrape(wall + 1.05, H, () => [-D / 2 + 0.1, D / 2 - 0.1], hem, 40, 0.07))
+  parts.add('gold', box(0.3, 0.25, D - 0.2, wall + 1.1, H - 0.25, 0))
 }
 
 /** Sala Drepturilor Omului: lambriu de stejar, masă rotundă cu 60 de scaune și candelabrul mare. */

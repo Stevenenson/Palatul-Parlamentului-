@@ -2991,3 +2991,62 @@ h2 {
     animation: none;
   }
 }
+
+/*
+ * The Union Hall's card (the documentaries): wider and lower than the other halls', so it takes less of the height
+ * the big screen needs. On phones it already spans the width; there it only gets lower.
+ */
+#sala-unirii .recording {
+  padding-top: 10px;
+}
+
+#sala-unirii .recording h3 {
+  margin-top: 4px;
+}
+
+#sala-unirii .recording__who {
+  margin-top: 2px;
+}
+
+#sala-unirii .recording__text {
+  margin-top: 4px;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+#sala-unirii .recording__controls {
+  margin-top: 0;
+}
+
+@media (min-width: 761px) {
+  #sala-unirii .recording {
+    width: min(600px, 44vw);
+  }
+}
+
+/*
+ * The Union Hall's videos, opened full size: as large as the screen allows, past the 1200 px of the other halls.
+ * On a landscape screen the height leads (the picture is scaled up beyond its own size); on a portrait one, the width.
+ */
+#sala-unirii .lightbox {
+  max-width: 98vw;
+  max-height: 98svh;
+  padding: 8px;
+}
+
+#sala-unirii .lightbox video {
+  width: 100%;
+  max-height: none;
+}
+
+#sala-unirii .lightbox__bar {
+  margin-top: 8px;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  #sala-unirii .lightbox video {
+    width: auto;
+    max-width: calc(98vw - 16px);
+    height: calc(98svh - 76px);
+  }
+}

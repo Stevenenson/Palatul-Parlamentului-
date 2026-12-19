@@ -153,6 +153,23 @@ function teacherVideo(n: number): Recording {
   }
 }
 
+/**
+ * A documentary excerpt, from `public/media/videos/documentar-<n>.mp4` (+ poster `.jpg`), with English subtitles
+ * burned into the picture. Supplied by the user on 19 December 2026 (their "documentare" folder); the speakers'
+ * names and topics come from the file names, the rest from what is seen and read in the video. Source and licence
+ * are still to be added (the first shows a TVR logo and is captioned "arhivă").
+ */
+function documentaryVideo(n: number, title: string, who: string, text: string): Recording {
+  return {
+    id: `documentar-${n}`,
+    title,
+    who,
+    text: `${text} English subtitles; turn the sound on to listen.`,
+    media: { kind: 'video', src: `${MEDIA}videos/documentar-${n}.mp4`, poster: `${MEDIA}videos/documentar-${n}.jpg` },
+    demo: false,
+  }
+}
+
 export const ROOMS: RoomSpec[] = [
   {
     id: 'galeria-de-onoare',
@@ -200,11 +217,22 @@ export const ROOMS: RoomSpec[] = [
     style: 'hall',
     camera: { eye: [3, 6.4, 0], look: [-26, 7.2, 0], fov: 46, phone: { eye: [4, 5.4, 0], look: [-26, 7.6, 0] } },
     hologram: { kind: 'wall', at: [-26.92, 2, 0], yaw: Math.PI / 2, width: 20 },
-    recordings: testRecordings('unirii', [
-      'The first video goes here: a view on the size of the hall.',
-      'The second video goes here: the story of the carpet and the glass ceiling.',
-      'The third video goes here: what events take place here.',
-    ], true),
+    // The hall for the documentary excerpts (the user's "documentare" folder); the third slot stays a test.
+    recordings: [
+      documentaryVideo(
+        1,
+        'The Brâncovenesc Hospital',
+        'Archive footage, recalled by Horia Bernea',
+        'Archive film of the demolition of the Brâncovenesc Hospital in the snow, with a recollection of that night.',
+      ),
+      documentaryVideo(
+        2,
+        'On the 1:1 models',
+        'Interview with the architect Ștefan Burcea',
+        'An interview excerpt on designing the large halls: the plans were presented, then changed again.',
+      ),
+      testRecordings('unirii', ['', '', 'The third video goes here: what events take place here.'])[2],
+    ],
     photos: [],
   },
   {
@@ -224,7 +252,9 @@ export const ROOMS: RoomSpec[] = [
     camera: { eye: [0, 4.8, 11.2], look: [0, 3.7, 0], fov: 54, phone: { eye: [0, 4.8, 10.2], look: [0, 4.9, 0] } },
     hologram: { kind: 'table', at: [0, 0, 0], yaw: 0, width: 4.4 },
     // The hall for the interviews with teachers (the user's "Profesori" folder); more will be added later.
-    recordings: [teacherVideo(1)],
+    // The second (IMG_6792.mov) was added on 19 December 2026; whether this teacher agreed to be published is
+    // still to be confirmed before it is pushed.
+    recordings: [teacherVideo(1), teacherVideo(2)],
     photos: [],
     // De confirmat de utilizator că panorama e din Sala Drepturilor Omului (sală lambrisată în stejar).
     streetView: artsView(

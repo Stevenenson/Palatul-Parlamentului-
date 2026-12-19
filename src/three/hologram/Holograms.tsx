@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import {
   Color,
   DoubleSide,
@@ -136,6 +136,33 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
     [material, beam],
   )
 
+  // A click on the video in front opens it full size, with the browser's controls (play, timeline to seek, full
+  // screen), as the card's "full size" button does. Only in the hall the tour has settled in, and not after a drag.
+  const videoInFront = () => {
+    const { stop, settled, flying, recording } = useTour.getState()
+    if (stop !== stopOfRoom(index) || !settled || flying) return null
+    const item = room.recordings[wrapIndex(Math.round(recording[index]), room.recordings.length)]
+    return item.media.kind === 'video' && !item.demo ? item : null
+  }
+  const clickPanel = (event: ThreeEvent<MouseEvent>) => {
+    if (event.delta > 6) return
+    const item = videoInFront()
+    if (!item) return
+    event.stopPropagation()
+    useTour.getState().set({ fullRequest: item.id })
+  }
+  // The hand over the video, set on the canvas and checked every frame (no pointer-out arrives when the camera
+  // moves away under a still mouse).
+  const gl = useThree((three) => three.gl)
+  const hovered = useRef(false)
+  const pointing = useRef(false)
+  useFrame(() => {
+    const want = hovered.current && videoInFront() !== null
+    if (want === pointing.current) return
+    pointing.current = want
+    gl.domElement.style.cursor = want ? 'pointer' : ''
+  })
+
   useFrame((_, delta) => {
     const s = state.current
     const dt = Math.min(delta, 0.1)
@@ -220,7 +247,16 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
 
   return (
     <group ref={group} visible={false}>
-      <mesh ref={panel} position={position} rotation={[0, yaw, 0]} material={material} renderOrder={3}>
+      <mesh
+        ref={panel}
+        position={position}
+        rotation={[0, yaw, 0]}
+        material={material}
+        renderOrder={3}
+        onClick={clickPanel}
+        onPointerOver={() => (hovered.current = true)}
+        onPointerOut={() => (hovered.current = false)}
+      >
         <planeGeometry args={[width, height]} />
       </mesh>
       <mesh

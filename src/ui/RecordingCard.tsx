@@ -67,14 +67,18 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
     set({ paused: !paused })
   }
 
-  // A click on the print already in focus asks for it full size (`DemolitionBoardMesh`).
+  // A click on the print already in focus (`DemolitionBoardMesh`), or on the video in a hologram (`Holograms`), asks
+  // for it full size; the hologram's copy of a video pauses, as with the button.
   const fullRequest = useTour((s) => s.fullRequest)
   useEffect(() => {
     if (!fullRequest || fullRequest !== recording.id) return
-    set({ fullRequest: null })
+    if (recording.media.kind === 'video') {
+      recordingVideos.get(recording.id)?.pause()
+      set({ fullRequest: null, paused: true })
+    } else set({ fullRequest: null })
     setOpen(true)
     dialog.current?.showModal()
-  }, [fullRequest, recording.id, set])
+  }, [fullRequest, recording.id, recording.media.kind, set])
 
   // Filmarea mare, cu comenzile browserului: pauză, derulare, ecran complet, acces pentru cititoare de ecran.
   const openLarge = () => {

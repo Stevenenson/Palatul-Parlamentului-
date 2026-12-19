@@ -511,8 +511,8 @@ try {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[UNIRII])
     await waitForCamera(page)
     await page.waitForFunction(() => window.__tour.playing['sala-unirii']()[0] === true, null, { timeout: 8000 })
-    // Filmarea de test nu are pistă audio, deci playerul nu trebuie să-i arate buton de sunet.
-    expect((await page.locator('#sala-unirii .icon-btn[aria-label*="sound"]').count()) === 0, 'filmarea fără sunet are buton de sunet')
+    // The first video here is a documentary with sound, so the player shows its sound button.
+    expect((await page.locator('#sala-unirii .icon-btn[aria-label*="sound"]').count()) === 1, 'the documentary has no sound button')
     await page.click('#sala-unirii .icon-btn[aria-label="Pause"]')
     await page.waitForFunction(() => window.__tour.playing['sala-unirii']()[0] === false, null, { timeout: 3000 })
     await page.click('#sala-unirii .icon-btn[aria-label="Play the video"]')
@@ -524,6 +524,17 @@ try {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[UNIRII + 1])
     await waitForCamera(page)
     await page.waitForFunction(() => window.__tour.playing['sala-unirii']()[0] === false, null, { timeout: 5000 })
+  })
+
+  await check('a click on the video in the hologram opens it full size', async () => {
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[UNIRII])
+    await waitForCamera(page)
+    const size = page.viewportSize()
+    await page.mouse.click(size.width * 0.64, size.height * 0.38)
+    await page.waitForSelector('#sala-unirii dialog[open] video[controls]', { timeout: 3000 })
+    expect(!(await page.evaluate(() => window.__tour.playing['sala-unirii']()[0])), 'the hologram kept playing under the dialog')
+    await page.click('#sala-unirii dialog[open] .btn')
+    await page.click('#sala-unirii .icon-btn[aria-label="Play the video"]')
   })
 
   await check('sala reală 360° se deschide doar la cerere și oprește macheta', async () => {
