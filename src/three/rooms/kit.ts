@@ -55,6 +55,13 @@ export const MATERIALS = {
   brick: new MeshStandardMaterial({ color: '#857b74', roughness: 1 }),
   rubble: new MeshStandardMaterial({ color: '#a9a7a2', roughness: 1 }),
   crack: new MeshStandardMaterial({ color: '#45433f', roughness: 1 }),
+  /**
+   * The 1:1 models room: a gallery with dark green-grey walls and a concrete floor, so the white plinth, the plaster
+   * model and the photo stand out (after a reference photo the user supplied).
+   */
+  exhibitWall: new MeshStandardMaterial({ color: '#3a403d', roughness: 0.96 }),
+  exhibitFloor: new MeshStandardMaterial({ color: '#8f8d88', roughness: 0.8 }),
+  exhibitTrim: new MeshStandardMaterial({ color: '#2f3432', roughness: 0.9 }),
   /** Soclurile și ramele pe care stau hologramele. */
   mount: new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.55, metalness: 0.2 }),
 }

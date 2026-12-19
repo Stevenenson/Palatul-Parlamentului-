@@ -3050,3 +3050,26 @@ h2 {
     height: calc(98svh - 76px);
   }
 }
+
+/*
+ * The 1:1 models room: a plaster model open full size (`ModelViewer.tsx`), its own 3D scene filling most of the
+ * screen. `touch-action: none` gives every finger gesture to the model (turn, pinch, two-finger move).
+ */
+.model-viewer {
+  width: min(96vw, 1100px);
+  max-width: 96vw;
+  padding: 10px;
+}
+
+.model-viewer__stage {
+  height: min(72svh, 760px);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+  background: #33393a;
+  touch-action: none;
+  cursor: grab;
+}
+
+.model-viewer__stage:active {
+  cursor: grabbing;
+}

@@ -537,6 +537,20 @@ try {
     await page.click('#sala-unirii .icon-btn[aria-label="Play the video"]')
   })
 
+  await check('the 1:1 models room opens its plaster model in 3D and stops the tour scene meanwhile', async () => {
+    await page.evaluate((y) => window.scrollTo(0, y), anchors[sections.indexOf('machetele')])
+    await waitForCamera(page)
+    expect((await page.locator('#machetele .recording__count').textContent()).includes('Photo 1 of 3'), 'the room has no 3 photos')
+    await page.click('#machetele .icon-btn[aria-label^="Turn the plaster model in 3D"]')
+    await page.waitForSelector('#machetele .model-viewer[open] canvas', { timeout: 5000 })
+    const before = await page.evaluate(() => window.__tour.live.frames)
+    await page.waitForTimeout(400)
+    expect((await page.evaluate(() => window.__tour.live.frames)) === before, 'the tour scene kept drawing under the viewer')
+    await page.click('#machetele .model-viewer .btn')
+    await page.waitForFunction(() => !document.querySelector('#machetele .model-viewer[open]'), null, { timeout: 3000 })
+    await page.waitForFunction((n) => window.__tour.live.frames > n + 2, before, { timeout: 5000 })
+  })
+
   await check('sala reală 360° se deschide doar la cerere și oprește macheta', async () => {
     await page.evaluate((y) => window.scrollTo(0, y), anchors[GALLERY])
     await waitForCamera(page)

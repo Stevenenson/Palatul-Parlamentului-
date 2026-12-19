@@ -42,6 +42,8 @@ export const live = {
   /** Poziția cursorului, normalizată la -1..1, pentru privitul în jur din săli. */
   pointerX: 0,
   pointerY: 0,
+  /** The visitor holds the plaster model of the 1:1 models room (`ModelExhibit`): the scene's drag must not swipe. */
+  grab: false,
   /** Cât a tras utilizatorul spre filmarea vecină, în timpul unui swipe: -1..1. */
   swipe: 0,
   reducedMotion: false,
@@ -77,6 +79,8 @@ type TourState = {
   real: number | null
   /** A photo (recording id) to open full size: set by a click on the print already in focus, read by its card. */
   fullRequest: string | null
+  /** The plaster model (recording id) open in the full-size 3D viewer (`ui/ModelViewer.tsx`), or `null`. */
+  modelView: string | null
   /** The red plan of what was built, laid over the old neighbourhood (the button in the time journey). */
   built: boolean
   /** "Moved churches" on today's city: their labels and highlights are shown. */
@@ -108,6 +112,7 @@ export const useTour = create<TourStore>((set) => ({
   hoverRoom: null,
   real: null,
   fullRequest: null,
+  modelView: null,
   built: false,
   churches: false,
   church: null,

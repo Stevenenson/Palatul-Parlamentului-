@@ -84,6 +84,8 @@ function addMount(parts: Parts, room: RoomSpec) {
     parts.add('mount', box(w + 0.3, h + 0.3, 0.08, x, y - 0.15, z + 0.04))
     return
   }
+  // The 1:1 models room: the photo's frame and the plinth are drawn with the photo and the model (`ModelExhibit`).
+  if (room.hologram.kind === 'plinth') return
   // Rama stă pe perete, cu fața spre cameră; holograma se desenează în fața ei.
   const h = (w * 9) / 16
   const frame = box(w + 0.5, h + 0.5, 0.14, 0, y - 0.25, 0)
@@ -532,6 +534,17 @@ function studio(parts: Parts, room: RoomSpec) {
   for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
 }
 
+/** The 1:1 models: a plain gallery with dark walls, a concrete floor, a low skirting and two light strips. */
+function exhibit(parts: Parts, room: RoomSpec) {
+  const [L, H, D] = room.size
+  parts.add('exhibitFloor', floorPlane(L, D))
+  parts.add('exhibitWall', ...walls(L, H, D))
+  parts.add('exhibitWall', ceilingPlane(L, D, 0, H, 0))
+  const sides: Side[] = ['-x', '+x', '-z', '+z']
+  for (const side of sides) parts.add('exhibitTrim', wallBox(side, L, D, 0, 0, side.endsWith('z') ? L : D, 0.12, 0.04))
+  for (const x of [-3.5, 3.5]) parts.add('glow', ceilingPlane(0.2, D - 6, x, H - 0.02, 0))
+}
+
 const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void> = {
   gallery,
   hall,
@@ -539,6 +552,7 @@ const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void
   plenary,
   archive,
   studio,
+  exhibit,
 }
 
 export type BuiltRoom = { group: Group; accent: MeshStandardMaterial; dispose: () => void }

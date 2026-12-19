@@ -9,6 +9,7 @@ import { PhotoStrip } from './PhotoStrip'
 import { BoardNav } from './BoardNav'
 import { RecordingCard } from './RecordingCard'
 import { ConstructionSite } from './ConstructionSite'
+import { ModelViewer } from './ModelViewer'
 
 /** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
 const HALL_COUNT = ROOMS.filter((room) => !room.virtual).length
@@ -121,6 +122,7 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
         </article>
         <RecordingCard room={room} index={index} />
       </div>
+      {!failed && room.recordings.some((item) => item.model) && <ModelViewer room={room} />}
       {bare && <BoardNav room={room} index={index} />}
     </section>
   )

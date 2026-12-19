@@ -230,8 +230,8 @@ export function CameraRig() {
         }
       }
       if (!canOrbit()) {
-        // Într-o sală, drag-ul orizontal pe scenă trece la filmarea vecină.
-        if (swipeStart(event.clientX)) {
+        // Într-o sală, drag-ul orizontal pe scenă trece la filmarea vecină (not while a plaster model is held).
+        if (!live.grab && swipeStart(event.clientX)) {
           swiping = event.pointerId
           el.setPointerCapture(swiping)
         }

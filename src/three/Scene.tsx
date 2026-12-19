@@ -12,8 +12,9 @@ import { Rooms } from './rooms/Rooms'
 const Effects = lazy(() => import('./Effects'))
 
 export function Scene() {
-  // Cât e deschisă vederea reală 360°, macheta nu se vede: nu mai desenăm cadre degeaba.
-  const covered = useTour((s) => s.real !== null)
+  // Cât e deschisă vederea reală 360°, macheta nu se vede: nu mai desenăm cadre degeaba. The same while a plaster
+  // model is open full size: its viewer has a scene of its own.
+  const covered = useTour((s) => s.real !== null || s.modelView !== null)
 
   return (
     <Canvas

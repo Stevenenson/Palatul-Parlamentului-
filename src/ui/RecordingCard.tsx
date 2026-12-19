@@ -12,6 +12,7 @@ const ICONS = {
   soundOn: 'M4 10v4h3l4 3.5v-11L7 10zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10',
   soundOff: 'M4 10v4h3l4 3.5v-11L7 10zM16 9.5l5 5M21 9.5l-5 5',
   expand: 'M5 10V5h5M19 14v5h-5M5 5l6 6M19 19l-6-6',
+  cube: 'M12 3.5 19.5 7.7v8.6L12 20.5l-7.5-4.2V7.7zM12 12l7.5-4.3M12 12v8.5M12 12 4.5 7.7',
 }
 
 function Icon({ d }: { d: string }) {
@@ -203,6 +204,17 @@ export function RecordingCard({ room, index }: { room: RoomSpec; index: number }
                 onClick={toggleSound}
               >
                 <Icon d={muted ? ICONS.soundOff : ICONS.soundOn} />
+              </button>
+            )}
+            {/* The 1:1 models room: the plaster model on the plinth, in its full-size viewer (`ModelViewer`). */}
+            {recording.model && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Turn the plaster model in 3D: ${recording.title}`}
+                onClick={() => set({ modelView: recording.id })}
+              >
+                <Icon d={ICONS.cube} />
               </button>
             )}
             {!recording.overview && (

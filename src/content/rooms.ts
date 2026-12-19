@@ -13,6 +13,7 @@
 
 import { constructionRecordings } from './construction'
 import { demolitionRecordings } from './demolitions'
+import { modelRecordings, type PlasterModel } from './models'
 import { artsView, type StreetView } from './streetView'
 
 export type Vec3 = [number, number, number]
@@ -37,6 +38,8 @@ export type Recording = {
   source?: { label: string; url: string }
   /** The slide that shows the whole board of the demolitions room: not counted as a photo, no "full size". */
   overview?: boolean
+  /** The plaster model that stands on the plinth with this photo (the 1:1 models room); the card can open it. */
+  model?: PlasterModel
 }
 
 export type Photo = { src: string; alt: string }
@@ -54,7 +57,7 @@ export type RoomSpec = {
   floor: Vec3
   /** Lățime (X) × înălțime (Y) × adâncime (Z). */
   size: Vec3
-  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'archive' | 'studio'
+  style: 'gallery' | 'hall' | 'round' | 'plenary' | 'archive' | 'studio' | 'exhibit'
   /**
    * `true` for a room that is not a real hall of the palace (the demolitions room): it is left out of the halls'
    * numbering, and its panel says so.
@@ -71,7 +74,11 @@ export type RoomSpec = {
   camera: { eye: Vec3; look: Vec3; fov: number; phone?: { eye: Vec3; look: Vec3 } }
   hologram: {
     /** `board`: no hologram, but the investigation board of the demolitions room (`demolitionBoard.ts`), `width` wide. */
-    kind: 'table' | 'wall' | 'board'
+    /**
+     * `plinth`: the 1:1 models room (`three/rooms/ModelExhibit.tsx`): the photo hangs on the back wall, `width` its
+     * widest, and a plaster model stands on a white plinth in front of it.
+     */
+    kind: 'table' | 'wall' | 'board' | 'plinth'
     /** Baza hologramei, relativă la centrul pardoselii. */
     at: Vec3
     /** Rotație în jurul axei Y, astfel încât holograma să privească spre cameră. */
@@ -107,21 +114,6 @@ function testRecordings(
       firstIsVideo && i === 0
         ? { kind: 'video', src: TEST_VIDEO, silent: true }
         : { kind: 'image', src: TEST_IMAGE },
-    demo: true,
-  }))
-}
-
-/**
- * Placeholder slides for an archive room whose material has not arrived yet (the construction, the 1:1 models): the
- * user keeps these places for their photos and videos.
- */
-function placeholderSlides(roomId: string, topics: [string, string, string]): Recording[] {
-  return topics.map((topic, i) => ({
-    id: `${roomId}-test-${i + 1}`,
-    title: `Test slide ${i + 1}`,
-    who: 'Reserved for a photo or a video',
-    text: topic,
-    media: { kind: 'image', src: TEST_IMAGE },
     demo: true,
   }))
 }
@@ -333,26 +325,22 @@ export const ROOMS: RoomSpec[] = [
     photos: [],
   },
   {
-    // A virtual room for the 1:1 models: the palace as it was designed and as it was built. Placeholder slides
-    // until the material arrives. In the back-east pavilion.
+    // A virtual room for the 1:1 models: archive photos of full-size models of parts of the palace, each with a
+    // plaster model on a white plinth (`content/models.ts`). In the back-east pavilion.
     id: 'machetele',
     name: 'The 1:1 models',
     note: 'A virtual room, not a hall of the palace',
-    text: 'This room will show the 1:1 models: the palace as it was designed, and as it was built in real life. Its photos and videos are still to be added.',
+    text: 'Photos of full-size (1:1) models of parts of the palace, each next to a small plaster model of the same part. The plaster models are illustrations made for this site, after the photos; the photos still need their dates and sources.',
     facts: [],
     accent: '#6d7a86',
     floor: [116, 12, -100],
     size: [22, 10, 25],
-    style: 'studio',
+    style: 'exhibit',
     slides: 'photos',
     virtual: true,
-    camera: { eye: [0, 4.8, 7], look: [0, 4.4, -12.5], fov: 46, phone: { eye: [0, 4.6, 5], look: [0, 5.2, -12.5] } },
-    hologram: { kind: 'wall', at: [0, 1.6, -12.42], yaw: 0, width: 13 },
-    recordings: placeholderSlides('machetele', [
-      'The first photo of the models goes here.',
-      'The second photo or video of the models goes here.',
-      'The third photo or video of the models goes here.',
-    ]),
+    camera: { eye: [0, 2.1, -3.6], look: [0, 2, -12.5], fov: 46, phone: { eye: [0, 2.7, -2.6], look: [0, 2.55, -12.5] } },
+    hologram: { kind: 'plinth', at: [-4.4, 3.3, -12.42], yaw: 0, width: 3.4 },
+    recordings: modelRecordings(),
     photos: [],
   },
 ]

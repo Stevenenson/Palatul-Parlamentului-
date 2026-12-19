@@ -19,6 +19,7 @@ import { pauseAllRecordings, recordingVideos } from '../../state/media'
 import { live, useTour, wrapIndex } from '../../state/tour'
 import { ArchiveLights } from '../rooms/ArchiveLights'
 import { DemolitionBoardMesh } from '../rooms/DemolitionBoardMesh'
+import { ModelExhibit } from '../rooms/ModelExhibit'
 import { containFit, createHaloMaterial, createHologramMaterial, createMotes } from './hologramMaterial'
 
 type Slide = { texture: Texture; aspect: number; video: HTMLVideoElement | null }
@@ -311,6 +312,8 @@ export function Holograms() {
             <DemolitionBoardMesh room={room} index={index} />
             <ArchiveLights room={room} index={index} />
           </group>
+        ) : room.hologram.kind === 'plinth' ? (
+          <ModelExhibit key={room.id} room={room} index={index} />
         ) : (
           <Hologram key={room.id} room={room} index={index} />
         ),
