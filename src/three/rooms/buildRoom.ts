@@ -1,4 +1,4 @@
-import { Color, Group, MeshStandardMaterial } from 'three'
+import { Color, Group, MeshStandardMaterial, SphereGeometry } from 'three'
 import type { RoomSpec } from '../../content/rooms'
 import {
   Parts,
@@ -534,7 +534,12 @@ function studio(parts: Parts, room: RoomSpec) {
   for (const x of [-4.5, 4.5]) parts.add('glow', ceilingPlane(0.25, D - 5, x, H - 0.02, 0))
 }
 
-/** The 1:1 models: a plain gallery with dark walls, a concrete floor, a low skirting and two light strips. */
+/**
+ * The 1:1 models: a gallery with dark green-grey walls dressed like a hall of the palace. On the back wall a
+ * panelled wainscot under a gilded dado rail, two pilasters with gilded capitals and sconces either side of the
+ * photo, and a cornice with a gilded bead. On the concrete floor a red carpet with a gold border and a medallion, on
+ * which the plinth stands.
+ */
 function exhibit(parts: Parts, room: RoomSpec) {
   const [L, H, D] = room.size
   parts.add('exhibitFloor', floorPlane(L, D))
@@ -543,6 +548,36 @@ function exhibit(parts: Parts, room: RoomSpec) {
   const sides: Side[] = ['-x', '+x', '-z', '+z']
   for (const side of sides) parts.add('exhibitTrim', wallBox(side, L, D, 0, 0, side.endsWith('z') ? L : D, 0.12, 0.04))
   for (const x of [-3.5, 3.5]) parts.add('glow', ceilingPlane(0.2, D - 6, x, H - 0.02, 0))
+
+  // The back wall: wainscot panels, the dado rail, the cornice.
+  const dado = 1.05
+  parts.add('exhibitPanel', wallBox('-z', L, D, 0, 0.12, L, dado - 0.12, 0.06))
+  for (let u = -L / 2 + 1.1; u < L / 2 - 1; u += 2.2) parts.add('gold', ...wallFrame('-z', L, D, u, 0.3, 1.7, 0.55, 0.03, 0.08))
+  parts.add('gold', wallBox('-z', L, D, 0, dado, L, 0.06, 0.1))
+  parts.add('exhibitPanel', wallBox('-z', L, D, 0, H - 0.75, L, 0.45, 0.22), wallBox('-z', L, D, 0, H - 0.3, L, 0.3, 0.34))
+  parts.add('gold', wallBox('-z', L, D, 0, H - 0.79, L, 0.04, 0.24))
+  // The pilasters, clear of the widest photo's frame (`ModelExhibit`), with gilded bases and capitals, and a sconce.
+  for (const u of [-4.35, 4.35]) {
+    parts.add('exhibitPanel', wallBox('-z', L, D, u, dado, 0.62, H - 0.75 - dado, 0.16))
+    parts.add('gold', wallBox('-z', L, D, u, dado + 0.06, 0.72, 0.16, 0.2), wallBox('-z', L, D, u, H - 1.15, 0.74, 0.4, 0.22))
+    parts.add('gold', ...wallFrame('-z', L, D, u, dado + 0.5, 0.36, H - 0.75 - dado - 1.4, 0.025, 0.18))
+    // A small sconce on the pilaster's face: a gilded plate, an arm, a candle cup and a little lit globe.
+    const face = -D / 2 + 0.16
+    parts.add('gold', box(0.14, 0.34, 0.04, u, 3.0, face + 0.02), box(0.04, 0.04, 0.22, u, 3.12, face + 0.13))
+    parts.add('gold', cylinder(0.05, 0.06, u, 3.1, face + 0.25, 16))
+    parts.add('glow', new SphereGeometry(0.075, 16, 12).translate(u, 3.24, face + 0.25))
+  }
+
+  // The carpet: from the back wall towards the camera, a gold border, an inner gold line and a medallion.
+  const cw = 6
+  const cd = 10.6
+  const cz = -D / 2 + 0.4 + cd / 2
+  parts.add('carpet', floorPlane(cw, cd, 0, 0.012, cz))
+  parts.add('gold', ...floorFrame(cw, cd, 0.2, 0, 0.016, cz))
+  parts.add('gold', ...floorFrame(cw - 0.8, cd - 0.8, 0.04, 0, 0.016, cz))
+  parts.add('gold', floorDisc(1.0, 0, 0.016, cz + 0.6, 64))
+  parts.add('carpet', floorDisc(0.92, 0, 0.02, cz + 0.6, 64))
+  parts.add('gold', floorDisc(0.35, 0, 0.024, cz + 0.6, 32))
 }
 
 const BUILDERS: Record<RoomSpec['style'], (parts: Parts, room: RoomSpec) => void> = {

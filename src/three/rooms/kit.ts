@@ -62,6 +62,10 @@ export const MATERIALS = {
   exhibitWall: new MeshStandardMaterial({ color: '#3a403d', roughness: 0.96 }),
   exhibitFloor: new MeshStandardMaterial({ color: '#8f8d88', roughness: 0.8 }),
   exhibitTrim: new MeshStandardMaterial({ color: '#2f3432', roughness: 0.9 }),
+  /** Its wainscot and pilasters: a shade lighter than the wall, so the mouldings read. */
+  exhibitPanel: new MeshStandardMaterial({ color: '#465049', roughness: 0.85 }),
+  /** The palace's red carpet, in velvet pile: deep red, no sheen. */
+  carpet: new MeshStandardMaterial({ color: '#7a1a20', roughness: 1 }),
   /** Soclurile și ramele pe care stau hologramele. */
   mount: new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.55, metalness: 0.2 }),
 }

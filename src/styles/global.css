@@ -3082,3 +3082,93 @@ h2 {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* The ← → beside the photo of the 1:1 models room, placed on the frame's edges by the scene (`ExhibitNav`). */
+.exhibitnav {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.exhibitnav__step {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 50%;
+  background: rgb(28 30 31 / 0.55);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.8);
+  visibility: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background-color var(--t-1) var(--ease),
+    border-color var(--t-1) var(--ease);
+}
+
+.exhibitnav__step:hover {
+  background: rgb(28 30 31 / 0.8);
+  border-color: #d9c28c;
+}
+
+.exhibitnav__step:focus-visible {
+  outline: 2px solid #d9c28c;
+  outline-offset: 3px;
+}
+
+.exhibitnav__step svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 760px) {
+  .exhibitnav__step {
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+  }
+}
+
+/* The 1:1 models room's card: wider and lower, so it covers less of the room. */
+#machetele .recording {
+  padding-top: 10px;
+}
+
+#machetele .recording h3 {
+  margin-top: 4px;
+}
+
+#machetele .recording__who {
+  margin-top: 2px;
+}
+
+#machetele .recording__text {
+  margin-top: 4px;
+  font-size: 0.95rem;
+  line-height: 1.28;
+}
+
+#machetele .recording__controls {
+  margin-top: 0;
+}
+
+@media (min-width: 761px) {
+  #machetele .recording {
+    width: min(660px, 46vw);
+  }
+}

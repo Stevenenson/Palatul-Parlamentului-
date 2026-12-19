@@ -66,7 +66,7 @@ export function modelRecordings(): Recording[] {
     id: `machete-${piece.id}`,
     title: piece.title,
     who: piece.credit,
-    text: `${piece.photo} On the plinth, a model made for this site after the photo, its colours an interpretation: drag it to turn it, click it to open it.`,
+    text: `${piece.photo} The model beside it is an illustration: drag it to turn it, click to open it.`,
     media: { kind: 'image', src: pieceImage(piece) },
     demo: false,
     model: piece.model,

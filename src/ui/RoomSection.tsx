@@ -10,6 +10,7 @@ import { BoardNav } from './BoardNav'
 import { RecordingCard } from './RecordingCard'
 import { ConstructionSite } from './ConstructionSite'
 import { ModelViewer } from './ModelViewer'
+import { ExhibitNav } from './ExhibitNav'
 
 /** The real halls only: a virtual room (the demolitions) stays out of the numbering and comes after them. */
 const HALL_COUNT = ROOMS.filter((room) => !room.virtual).length
@@ -38,6 +39,8 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
       aria-labelledby={titleId}
       style={{ '--accent': room.accent } as CSSProperties}
     >
+      {/* Before the panel and the card, so the card's buttons stay the section's last stops for Tab. */}
+      {exhibit && <ExhibitNav room={room} index={index} />}
       <div className="wrap room__grid">
         {room.streetView && (
           <div className="view">

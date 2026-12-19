@@ -14,16 +14,26 @@ import {
   type Texture,
   TextureLoader,
   Vector2,
+  Vector3,
 } from 'three'
 import type { RoomSpec } from '../../content/rooms'
 import { stopOfRoom } from '../../content/stops'
 import { swipeCancel } from '../../state/swipe'
+import { exhibitButtons } from '../../state/exhibitNav'
 import { live, useTour, wrapIndex } from '../../state/tour'
 import { containFit } from '../hologram/hologramMaterial'
 import { BASE, buildModel, createModelMaterials, FIT } from './plasterModels'
 
-/** The plinth's side: a little wider than a model may be. Its height is in the layout. */
-const PLINTH_WIDTH = 0.95
+/**
+ * The plinth: a slim white block under a wider cap, which carries the turntable. Its height is in the layout. The
+ * model stands larger than the plinth is wide (`scale` in the layout), as a bust stands on a narrow pedestal.
+ */
+const PLINTH = { body: 0.66, cap: 0.98, capHeight: 0.06 }
+/** The turntable plate in the room: as wide as the cap allows. */
+const PLATE = PLINTH.cap - 0.04
+/** How far outside the frame's edge (wide screens) or inside it (phones) the ← → buttons sit (m). */
+const ARROW_OUT = 0.55
+const ARROW_IN = -0.5
 
 /** How fast the model turns on its own while nobody holds it (radians a second). */
 const SPIN = 0.32
@@ -46,8 +56,8 @@ const PHOTO_SPOT = 16
 function layoutFor(room: RoomSpec, narrow: boolean) {
   const [, hy, hz] = room.hologram.at
   return narrow
-    ? { photo: { x: 0, y: 4.0, z: hz, w: 7.0, h: 4.6 }, plinth: { x: -0.45, z: -5.6, h: 1.68 } }
-    : { photo: { x: 0, y: hy, z: hz, w: room.hologram.width, h: 3.4 }, plinth: { x: -1.62, z: -7.6, h: 1.6 } }
+    ? { photo: { x: 0, y: 4.0, z: hz, w: 7.0, h: 4.6 }, plinth: { x: -0.55, z: -6.6, h: 1.45, scale: 1.4 } }
+    : { photo: { x: 0, y: hy, z: hz, w: room.hologram.width, h: 3.4 }, plinth: { x: -2.0, z: -8.9, h: 1.05, scale: 1.6 } }
 }
 
 /** The shortest distance from the slide position to slide `i`, counted around the ring of `count` slides. */
@@ -118,6 +128,8 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
   const count = recordings.length
   const size = useThree((three) => three.size)
   const gl = useThree((three) => three.gl)
+  const camera = useThree((three) => three.camera)
+  const projected = useMemo(() => new Vector3(), [])
   const narrow = size.width / Math.max(1, size.height) < 0.8
   const layout = layoutFor(room, narrow)
   const [fx, fy, fz] = room.floor
@@ -250,6 +262,28 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
     if (photoSpot.current) photoSpot.current.target = targets[1]
   }, [targets, top, plinthX, plinthZ, photoX, photoY, photoZ])
 
+  /** Moves a ← → button onto a point of the scene, by whole pixels, holding still under the pointer (`BoardNav`). */
+  const placeArrow = (button: HTMLElement | null, show: boolean, x: number, y: number, z: number) => {
+    if (!button) return
+    let visible = show
+    if (visible) {
+      projected.set(x, y, z).project(camera)
+      const px = Math.round(MathUtils.clamp((projected.x * 0.5 + 0.5) * size.width, 34, size.width - 34))
+      const py = Math.round(MathUtils.clamp((-projected.y * 0.5 + 0.5) * size.height, 100, size.height - 34))
+      const dx = Math.abs(px - Number(button.dataset.x ?? -999))
+      const dy = Math.abs(py - Number(button.dataset.y ?? -999))
+      const still = button.dataset.held !== undefined && dx < 6 && dy < 6
+      if (!still && (dx >= 1 || dy >= 1)) {
+        button.dataset.x = String(px)
+        button.dataset.y = String(py)
+        button.style.transform = `translate3d(${px}px, ${py}px, 0)`
+      }
+      visible = projected.z < 1
+    }
+    const state = visible ? 'visible' : 'hidden'
+    if (button.style.visibility !== state) button.style.visibility = state
+  }
+
   useFrame((_, delta) => {
     const s = state.current
     const dt = Math.min(delta, 0.1)
@@ -264,6 +298,8 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
         s.asleep = true
         s.power = 0
         if (group.current) group.current.visible = false
+        placeArrow(exhibitButtons.back, false, 0, 0, 0)
+        placeArrow(exhibitButtons.next, false, 0, 0, 0)
       }
       return
     }
@@ -300,8 +336,17 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
     mountMesh.current?.scale.set(w + MOUNT * 2, h + MOUNT * 2, 1)
     mouldingMesh.current?.scale.set(w + (MOUNT + MOULDING) * 2, h + (MOUNT + MOULDING) * 2, 1)
 
-    // The models: the one in front stands on the plate; going to the next, the old one sinks into the plinth during
-    // the first half of the change and the new one rises during the second, so they never pass through each other.
+    // The ← → buttons, at the middle of the frame's left and right edges (outside it on wide screens, just inside on
+    // phones, where the photo is as wide as the screen), shown once the tour has settled here.
+    const settled = here && store.settled && !store.flying && s.power > 0.9
+    const out = narrow ? ARROW_IN : ARROW_OUT
+    const edge = w / 2 + MOUNT + MOULDING + out
+    placeArrow(exhibitButtons.back, settled, photoX - edge, photoY, photoZ)
+    placeArrow(exhibitButtons.next, settled, photoX + edge, photoY, photoZ)
+
+    // The models: the one in front stands on the plate; going to the next, the old one shrinks into the plate during
+    // the first half of the change and the new one grows out of it during the second, so they never pass through each
+    // other (sinking would show below the cap: a model is wider than the plinth).
     for (let i = 0; i < count; i++) {
       const model = modelGroups.current[i]
       if (!model) continue
@@ -309,7 +354,7 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
       const rise = MathUtils.smoothstep(near, 0.5, 1)
       model.visible = rise > 0.002
       model.scale.setScalar(Math.max(0.001, rise))
-      model.position.y = BASE.height + (rise - 1) * 0.3
+      model.position.y = BASE.height / layout.plinth.scale
     }
   })
 
@@ -334,43 +379,47 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
         intensity={0}
       />
       <group ref={group} visible={false}>
-        <mesh position={[plinthX, fy + layout.plinth.h / 2, plinthZ]} material={plinthMaterial} castShadow receiveShadow>
-          <boxGeometry args={[PLINTH_WIDTH, layout.plinth.h, PLINTH_WIDTH]} />
+        <mesh position={[plinthX, fy + (layout.plinth.h - PLINTH.capHeight) / 2, plinthZ]} material={plinthMaterial} castShadow receiveShadow>
+          <boxGeometry args={[PLINTH.body, layout.plinth.h - PLINTH.capHeight, PLINTH.body]} />
+        </mesh>
+        <mesh position={[plinthX, top - PLINTH.capHeight / 2, plinthZ]} material={plinthMaterial} castShadow receiveShadow>
+          <boxGeometry args={[PLINTH.cap, PLINTH.capHeight, PLINTH.cap]} />
         </mesh>
         {/* The turntable: a round dark plate with a soft shadow on it, and the models; it turns as one. */}
         <group ref={spinner} position={[plinthX, top, plinthZ]}>
           <mesh position={[0, BASE.height / 2, 0]} material={finishes.base}>
-            <cylinderGeometry args={[BASE.width / 2, BASE.width / 2, BASE.height, 64]} />
+            <cylinderGeometry args={[PLATE / 2, PLATE / 2, BASE.height, 64]} />
           </mesh>
           <mesh position={[0, BASE.height + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={finishes.shadow}>
-            <planeGeometry args={[FIT.across * 1.05, FIT.across * 0.75]} />
+            <planeGeometry args={[PLATE * 1.1, PLATE * 0.8]} />
           </mesh>
           {models.map(
             (parts, i) =>
               parts && (
-                <group
-                  key={recordings[i].id}
-                  ref={(item) => {
-                    modelGroups.current[i] = item
-                  }}
-                  visible={false}
-                >
-                  {parts.map((part) => (
-                    <mesh key={part.finish} geometry={part.geometry} material={finishes[part.finish]} castShadow />
-                  ))}
+                <group key={recordings[i].id} scale={layout.plinth.scale}>
+                  <group
+                    ref={(item) => {
+                      modelGroups.current[i] = item
+                    }}
+                    visible={false}
+                  >
+                    {parts.map((part) => (
+                      <mesh key={part.finish} geometry={part.geometry} material={finishes[part.finish]} castShadow />
+                    ))}
+                  </group>
                 </group>
               ),
           )}
         </group>
         <mesh
-          position={[plinthX, top + FIT.height / 2, plinthZ]}
+          position={[plinthX, top + (FIT.height * layout.plinth.scale) / 2, plinthZ]}
           material={hitMaterial}
           onPointerDown={grabModel}
           onClick={clickModel}
           onPointerOver={() => (hover.current = 'model')}
           onPointerOut={() => (hover.current = null)}
         >
-          <boxGeometry args={[FIT.across + 0.1, FIT.height, FIT.across + 0.1]} />
+          <boxGeometry args={[(FIT.across + 0.06) * layout.plinth.scale, FIT.height * layout.plinth.scale, (FIT.across + 0.06) * layout.plinth.scale]} />
         </mesh>
         {/* The photo: moulding, mount and print, each a unit plane scaled every frame. */}
         <group position={[photoX, photoY, photoZ]}>
