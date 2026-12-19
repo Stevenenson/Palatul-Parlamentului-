@@ -17,3 +17,9 @@ CLAUDE.md
 Poze/
 cladiri/
 Videoclpiuri/
+
+# Never commit secrets: env files, keys, local credentials.
+.env
+.env.*
+*.pem
+*.key
