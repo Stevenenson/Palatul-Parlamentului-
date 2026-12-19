@@ -2716,9 +2716,9 @@ h2 {
 .site__card {
   position: absolute;
   right: calc(var(--edge) + 32px); /* clear of the stop dots */
-  bottom: 24px;
-  width: min(330px, 26vw);
-  padding: 14px 16px 12px;
+  bottom: 20px;
+  width: min(270px, 22vw);
+  padding: 11px 13px 10px;
   border: 1px solid var(--archive-line);
   border-radius: 18px;
   background: var(--archive-sheet);
@@ -2728,8 +2728,8 @@ h2 {
 }
 
 .site__card h2 {
-  margin: 2px 0 8px;
-  font-size: 1.375rem;
+  margin: 2px 0 6px;
+  font-size: 1.125rem;
 }
 
 .site__step {
@@ -2756,9 +2756,9 @@ h2 {
 }
 
 .site__text {
-  margin: 4px 0 8px;
-  font-size: 0.8125rem;
-  line-height: 1.45;
+  margin: 3px 0 7px;
+  font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--ink-2);
 }
 
@@ -2767,12 +2767,12 @@ h2 {
   gap: 12px;
   align-items: flex-start;
   margin: 0;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--archive-line);
 }
 
 .site__photo figcaption {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -2802,23 +2802,24 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .site__steps {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .site__steps button {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: 1px solid var(--archive-line);
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   font: 500 var(--size-label) / 1 var(--font-mono);
   color: var(--ink-2);
@@ -2841,13 +2842,16 @@ h2 {
 .site__open {
   border: 0;
   background: none;
-  font-size: var(--size-small);
+  font-size: 0.75rem;
+  white-space: nowrap; /* on a narrow card it moves under the steps rather than breaking */
+  min-height: 32px;
+  padding: 0;
   cursor: pointer;
 }
 
 .site__note {
-  margin: 8px 0 0;
-  font-size: 0.6875rem;
+  margin: 6px 0 0;
+  font-size: 0.625rem;
   line-height: 1.4;
   color: var(--muted);
 }
@@ -2921,7 +2925,7 @@ h2 {
     flex: 0 0 auto;
     width: auto;
     margin: 0;
-    padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom));
+    padding: 10px var(--edge) calc(10px + env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--archive-line);
     border-radius: 18px 18px 0 0;
@@ -2934,13 +2938,13 @@ h2 {
   }
 
   .site__card h2 {
-    margin: 0 0 4px;
-    font-size: 1.15rem;
+    margin: 0 0 2px;
+    font-size: 1.05rem;
   }
 
   .site__text {
-    margin: 2px 0 8px;
-    font-size: 0.8125rem;
+    margin: 2px 0 6px;
+    font-size: 0.75rem;
   }
 
   .site__thumb {
@@ -2948,16 +2952,16 @@ h2 {
   }
 
   .site__photo figcaption {
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
   }
 
   .site__nav {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .site__steps button {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .site__note {

@@ -93,8 +93,7 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
             <p className="site__step">
               <span>
                 Stage {stage + 1} of {COUNT}
-              </span>{' '}
-              {current.title}
+              </span>
             </p>
             <p className="site__text">{current.model}</p>
             <figure className="site__photo">
@@ -111,7 +110,7 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
                 <li key={item.id}>
                   <button
                     type="button"
-                    aria-label={`Stage ${i + 1}: ${item.title}`}
+                    aria-label={`Stage ${i + 1}`}
                     aria-current={i === stage ? 'step' : undefined}
                     onClick={() => goTo(i)}
                   >
