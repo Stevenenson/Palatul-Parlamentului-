@@ -6,6 +6,7 @@ import {
   BOARD_STOP,
   LAST_STOP,
   MAP_STOP,
+  MODELS_STOP,
   PALACE_STOP,
   STOP_LIST,
   type StopInfo,
@@ -122,6 +123,11 @@ export function darkAt(t: number): number {
   return within(t, BOARD_STOP, BOARD_STOP)
 }
 
+/** 0..1: at the 1:1 models room, which has no panel: its photo stands in the middle of the screen. */
+export function centredAt(t: number): number {
+  return within(t, MODELS_STOP, MODELS_STOP)
+}
+
 /** Sub proporția asta de ecran păstrăm câmpul vizual orizontal, nu pe cel vertical. */
 const REF_ASPECT = 1.45
 
@@ -173,13 +179,14 @@ export function framingAt(t: number, width: number, out: { cx: number; cy: numbe
   const inside = MathUtils.smoothstep(t - PALACE_STOP, 0.15, 0.85)
   // În oraș, palatul stă ceva mai jos: deasupra lui rămâne loc pentru titlu.
   const city = cityAt(t)
-  // The demolitions board has no panel or card on screen: the view is centred there.
-  const open = darkAt(t)
+  // The demolitions board has no panel or card on screen, and the 1:1 models room no panel: the view is centred there.
+  const open = Math.max(darkAt(t), centredAt(t))
   if (width > NARROW_WIDTH) {
     out.cx = MathUtils.lerp(MathUtils.lerp(0.5, 0.64, inside), 0.5, open)
     out.cy = MathUtils.lerp(0.52, 0.5, inside) + 0.08 * city
     return
   }
   out.cx = 0.5
-  out.cy = MathUtils.lerp(MathUtils.lerp(0.5, 0.3, inside), 0.5, open) + 0.04 * city
+  // On phones the card still covers the lower half in the 1:1 models room: only the board centres the view.
+  out.cy = MathUtils.lerp(MathUtils.lerp(0.5, 0.3, inside), 0.5, darkAt(t)) + 0.04 * city
 }

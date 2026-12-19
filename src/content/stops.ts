@@ -43,6 +43,11 @@ export const BOARD_STOP = (() => {
   const i = STOP_LIST.findIndex((stop) => stop.room?.hologram.kind === 'board')
   return i < 0 ? -10 : i
 })()
+/** The stop of the 1:1 models room (its photo in the middle of the screen, no panel), or -10 if there is none. */
+export const MODELS_STOP = (() => {
+  const i = STOP_LIST.findIndex((stop) => stop.room?.hologram.kind === 'plinth')
+  return i < 0 ? -10 : i
+})()
 /** The stop of room `i` in `ROOMS`. */
 export const stopOfRoom = (i: number) => STOP_LIST.findIndex((stop) => stop.room === ROOMS[i])
 /** The room (index in `ROOMS`) of stop `stop`, or -1. */

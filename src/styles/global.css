@@ -3073,3 +3073,12 @@ h2 {
 .model-viewer__stage:active {
   cursor: grabbing;
 }
+
+/*
+ * The 1:1 models room with the 3D scene running: the photo stands in the middle and the plinth in the lower left
+ * corner, so the room's panel steps aside (hidden, still naming the section). The card stays.
+ */
+.room--exhibit .panel {
+  visibility: hidden;
+  pointer-events: none;
+}

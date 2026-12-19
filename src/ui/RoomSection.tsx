@@ -27,11 +27,14 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
   // and the card step aside (they stay for screen readers' names and the full-size photo, and come back without WebGL).
   const failed = useTour((s) => s.scene === 'failed')
   const bare = room.hologram.kind === 'board' && !failed
+  // The 1:1 models room, with the 3D scene running: the photo takes the middle and the plinth the panel's corner, so
+  // the panel steps aside (kept for screen readers' name of the section; it comes back without WebGL).
+  const exhibit = room.hologram.kind === 'plinth' && !failed
 
   return (
     <section
       id={room.id}
-      className={`stop room${room.virtual ? ' room--archive' : ''}${bare ? ' room--bare' : ''}`}
+      className={`stop room${room.virtual ? ' room--archive' : ''}${bare ? ' room--bare' : ''}${exhibit ? ' room--exhibit' : ''}`}
       aria-labelledby={titleId}
       style={{ '--accent': room.accent } as CSSProperties}
     >

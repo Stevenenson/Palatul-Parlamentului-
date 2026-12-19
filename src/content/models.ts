@@ -4,8 +4,8 @@
  *
  * The photos were supplied by the user on 19 December 2026 (folder `1:1/`); files in `public/media/machete/`.
  * The captions say only what can be seen in the photos, without dates: the photos still need their dates and
- * sources. The plaster models are illustrations built in code for this site (`three/rooms/plasterModels.ts`), after
- * the photos, not records or measured copies.
+ * sources. The models are illustrations built in code for this site (`three/rooms/plasterModels.ts`), after the
+ * photos, not records or measured copies; their colours are an interpretation.
  */
 
 import type { Recording } from './rooms'
@@ -66,7 +66,7 @@ export function modelRecordings(): Recording[] {
     id: `machete-${piece.id}`,
     title: piece.title,
     who: piece.credit,
-    text: `${piece.photo} On the plinth, a plaster model made for this site after the photo: drag it to turn it, click it to open it.`,
+    text: `${piece.photo} On the plinth, a model made for this site after the photo, its colours an interpretation: drag it to turn it, click it to open it.`,
     media: { kind: 'image', src: pieceImage(piece) },
     demo: false,
     model: piece.model,

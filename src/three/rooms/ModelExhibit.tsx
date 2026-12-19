@@ -1,56 +1,53 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import {
+  Color,
   type Group,
   MathUtils,
   type Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  ShaderMaterial,
   SRGBColorSpace,
   type SpotLight,
   type Texture,
   TextureLoader,
+  Vector2,
 } from 'three'
 import type { RoomSpec } from '../../content/rooms'
 import { stopOfRoom } from '../../content/stops'
 import { swipeCancel } from '../../state/swipe'
 import { live, useTour, wrapIndex } from '../../state/tour'
-import { buildPlasterModel, createPlasterMaterial, FIT } from './plasterModels'
+import { containFit } from '../hologram/hologramMaterial'
+import { BASE, buildModel, createModelMaterials, FIT } from './plasterModels'
 
-/** The plinth: a white block, as wide as a model may be, a little lower than eye height. */
-export const PLINTH = { width: 0.95, height: 1.3 }
+/** The plinth's side: a little wider than a model may be. Its height is in the layout. */
+const PLINTH_WIDTH = 0.95
 
 /** How fast the model turns on its own while nobody holds it (radians a second). */
 const SPIN = 0.32
 /** Radians per pixel of drag. */
 const DRAG_TURN = 0.011
 /** The photo's frame: the white mount around the print and the thin dark moulding around both (m). */
-const MOUNT = 0.16
-const MOULDING = 0.06
+const MOUNT = 0.12
+const MOULDING = 0.05
+const MOUNT_COLOR = '#efece6'
 /** A spot over the plinth and one over the photo; at zero outside the room. */
-const MODEL_SPOT = 26
-const PHOTO_SPOT = 20
+const MODEL_SPOT = 30
+const PHOTO_SPOT = 16
 
 /**
- * Where things stand, relative to the room's floor centre. Wide screens: the photo on the back wall to the left, over
- * the room's panel, and the plinth in front of the wall in the middle, between the panel and the card. Narrow ones
- * (phones): the photo high on the wall, the plinth in front of it, its model just above the card.
+ * Where things stand, relative to the room's floor centre. The camera's framing centres this room (`framingAt`), so
+ * x = 0 is the middle of the screen. Wide screens: the photo large in the middle of the wall, above the card; a tall
+ * plinth close to the camera in the lower left corner, where the room's panel would be (this room has none). Narrow
+ * ones (phones): the photo across the top, the plinth in front of it to the left, its model just above the card.
  */
 function layoutFor(room: RoomSpec, narrow: boolean) {
-  const [hx, hy, hz] = room.hologram.at
+  const [, hy, hz] = room.hologram.at
   return narrow
-    ? { photo: { x: 0, y: 3.85, z: hz, w: 4.6, h: 2.6 }, plinth: { x: 0, z: -6.3 } }
-    : { photo: { x: hx, y: hy, z: hz, w: room.hologram.width, h: 2.65 }, plinth: { x: -0.95, z: -8.2 } }
-}
-
-type Piece = {
-  id: string
-  aspect: number
-  texture: Texture
-  photo: MeshBasicMaterial
-  frame: MeshStandardMaterial
-  mount: MeshStandardMaterial
+    ? { photo: { x: 0, y: 4.0, z: hz, w: 7.0, h: 4.6 }, plinth: { x: -0.45, z: -5.6, h: 1.68 } }
+    : { photo: { x: 0, y: hy, z: hz, w: room.hologram.width, h: 3.4 }, plinth: { x: -1.62, z: -7.6, h: 1.6 } }
 }
 
 /** The shortest distance from the slide position to slide `i`, counted around the ring of `count` slides. */
@@ -61,91 +58,128 @@ function ringDistance(position: number, i: number, count: number) {
 }
 
 /**
- * The 1:1 models room: on the back wall the archive photo of the slide in front, framed; on a white plinth in front
- * of it the plaster model of the same part, turning slowly. Changing the slide (the card, ← →, a swipe) fades the
- * photo across and swaps the model: the old one sinks into the plinth as the next rises. A drag on the model turns
- * it; a click opens it in the full-size viewer (`ui/ModelViewer.tsx`); a click on the photo opens the photo full
- * size (the card's dialog, through `fullRequest`).
+ * The print: two photos in one opaque plane, each fitted inside it with the mount's colour around, mixed by `shift`.
+ * One plane instead of two overlapping see-through ones: nothing to sort or to flicker while the photos change.
+ */
+function createPrintMaterial() {
+  const uniforms = {
+    mapA: { value: null as Texture | null },
+    mapB: { value: null as Texture | null },
+    fitA: { value: new Vector2(1, 1) },
+    fitB: { value: new Vector2(1, 1) },
+    shift: { value: 0 },
+    mount: { value: new Color(MOUNT_COLOR) },
+  }
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D mapA;
+      uniform sampler2D mapB;
+      uniform vec2 fitA;
+      uniform vec2 fitB;
+      uniform float shift;
+      uniform vec3 mount;
+      varying vec2 vUv;
+      vec3 sampleFit(sampler2D map, vec2 fit) {
+        vec2 uv = (vUv - 0.5) * fit + 0.5;
+        // A soft edge of half a texel's worth, so the print's border does not shimmer.
+        vec2 edge = smoothstep(vec2(0.0), vec2(0.004), uv) * smoothstep(vec2(0.0), vec2(0.004), 1.0 - uv);
+        return mix(mount, texture2D(map, clamp(uv, 0.0, 1.0)).rgb, edge.x * edge.y);
+      }
+      void main() {
+        vec3 a = sampleFit(mapA, fitA);
+        vec3 b = sampleFit(mapB, fitB);
+        gl_FragColor = vec4(mix(a, b, shift), 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  return { material, uniforms }
+}
+
+/**
+ * The 1:1 models room: in the middle of the back wall the archive photo of the slide in front, large and framed;
+ * in the corner a tall white plinth with the model of the same part on a dark turntable plate, turning slowly.
+ * Changing the slide (the card, ← →, a swipe) blends one photo into the next while the frame takes the new shape,
+ * and swaps the model: the old one sinks into the plinth, then the next rises. A drag on the model turns it; a click
+ * opens it in the full-size viewer (`ui/ModelViewer.tsx`); a click on the photo opens the photo full size (the card's
+ * dialog, through `fullRequest`).
  */
 export function ModelExhibit({ room, index }: { room: RoomSpec; index: number }) {
   const group = useRef<Group>(null)
   const recordings = room.recordings
   const count = recordings.length
   const size = useThree((three) => three.size)
+  const gl = useThree((three) => three.gl)
   const narrow = size.width / Math.max(1, size.height) < 0.8
   const layout = layoutFor(room, narrow)
   const [fx, fy, fz] = room.floor
-  const top = fy + PLINTH.height
+  const top = fy + layout.plinth.h
 
-  // The photos: each with its own materials, so one can fade out while the next fades in.
-  const [pieces, setPieces] = useState<Piece[]>([])
-  useEffect(() => {
+  // The photos' textures and shapes (width / height, known once each has loaded).
+  const photos = useMemo(() => {
     const loader = new TextureLoader()
-    const made = recordings.map((recording) => {
-      const piece: Piece = {
-        id: recording.id,
-        aspect: 4 / 3,
-        texture: null as unknown as Texture,
-        photo: new MeshBasicMaterial({ transparent: true, opacity: 0, toneMapped: false }),
-        frame: new MeshStandardMaterial({ color: '#1d1e1f', roughness: 0.6, transparent: true, opacity: 0 }),
-        mount: new MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9, transparent: true, opacity: 0 }),
-      }
-      piece.texture = loader.load(recording.media.src, (texture) => {
+    return recordings.map((recording) => {
+      const photo = { aspect: 4 / 3, texture: null as unknown as Texture }
+      photo.texture = loader.load(recording.media.src, (texture) => {
         const image = texture.image as { width: number; height: number }
-        if (image.height > 0) piece.aspect = image.width / image.height
-        piece.photo.needsUpdate = true
+        if (image.height > 0) photo.aspect = image.width / image.height
       })
-      piece.texture.colorSpace = SRGBColorSpace
-      piece.photo.map = piece.texture
-      return piece
+      photo.texture.colorSpace = SRGBColorSpace
+      return photo
     })
-    setPieces(made)
-    return () => {
-      for (const piece of made) {
-        piece.texture.dispose()
-        piece.photo.dispose()
-        piece.frame.dispose()
-        piece.mount.dispose()
-      }
-    }
   }, [recordings])
-
-  // The models, one per slide that has one, and the plinth.
-  const plaster = useMemo(() => createPlasterMaterial(), [])
-  const plinthMaterial = useMemo(() => new MeshStandardMaterial({ color: '#e6e3dd', roughness: 0.93 }), [])
-  // An unseen block around the model takes the pointer, so it is easy to grab between balusters or under the arch.
-  const hitMaterial = useMemo(() => new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [])
-  const models = useMemo(() => recordings.map((recording) => (recording.model ? buildPlasterModel(recording.model) : null)), [recordings])
   useEffect(
     () => () => {
-      for (const geometry of models) geometry?.dispose()
+      for (const photo of photos) photo.texture.dispose()
+    },
+    [photos],
+  )
+
+  const print = useMemo(() => createPrintMaterial(), [])
+  const mountMaterial = useMemo(() => new MeshBasicMaterial({ color: MOUNT_COLOR }), [])
+  const mouldingMaterial = useMemo(() => new MeshStandardMaterial({ color: '#1c1d1e', roughness: 0.55 }), [])
+  const plinthMaterial = useMemo(() => new MeshStandardMaterial({ color: '#ecebe8', roughness: 0.95 }), [])
+  // An unseen block around the model takes the pointer, so it is easy to grab between balusters or under the arch.
+  const hitMaterial = useMemo(() => new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [])
+  const finishes = useMemo(() => createModelMaterials(gl), [gl])
+  const models = useMemo(() => recordings.map((recording) => (recording.model ? buildModel(recording.model) : null)), [recordings])
+  useEffect(
+    () => () => {
+      for (const parts of models) for (const part of parts ?? []) part.geometry.dispose()
     },
     [models],
   )
   useEffect(
     () => () => {
-      plaster.dispose()
-      plinthMaterial.dispose()
-      hitMaterial.dispose()
+      for (const material of [print.material, mountMaterial, mouldingMaterial, plinthMaterial, hitMaterial]) material.dispose()
     },
-    [plaster, plinthMaterial, hitMaterial],
+    [print, mountMaterial, mouldingMaterial, plinthMaterial, hitMaterial],
   )
+  useEffect(() => () => finishes.dispose(), [finishes])
 
-  const photoMeshes = useRef<(Group | null)[]>([])
-  const modelMeshes = useRef<(Mesh | null)[]>([])
+  const printMesh = useRef<Mesh>(null)
+  const mountMesh = useRef<Mesh>(null)
+  const mouldingMesh = useRef<Mesh>(null)
+  const modelGroups = useRef<(Group | null)[]>([])
   const spinner = useRef<Group>(null)
   const state = useRef({ position: 0, power: 0, asleep: false, yaw: 0.5 })
 
   // A drag on the model turns it; window listeners, so the drag goes on when the pointer leaves the model.
-  const grab = useRef<{ id: number; x: number; moved: number } | null>(null)
+  const grab = useRef<{ id: number; x: number } | null>(null)
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const held = grab.current
       if (!held || event.pointerId !== held.id) return
-      const dx = event.clientX - held.x
+      state.current.yaw += (event.clientX - held.x) * DRAG_TURN
       held.x = event.clientX
-      held.moved += Math.abs(dx)
-      state.current.yaw += dx * DRAG_TURN
     }
     const onUp = (event: PointerEvent) => {
       if (grab.current?.id !== event.pointerId) return
@@ -174,7 +208,7 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
     // The scene's own drag in a room swipes to the next slide: not while the model is held.
     live.grab = true
     swipeCancel()
-    grab.current = { id: event.pointerId, x: event.clientX, moved: 0 }
+    grab.current = { id: event.pointerId, x: event.clientX }
   }
   const clickModel = (event: ThreeEvent<MouseEvent>) => {
     const item = inFront()
@@ -190,7 +224,6 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
   }
 
   // The hand over the photo, an open hand over the model; checked every frame, as in the halls (`Holograms`).
-  const gl = useThree((three) => three.gl)
   const hover = useRef<'photo' | 'model' | null>(null)
   const cursor = useRef('')
   useFrame(() => {
@@ -204,13 +237,18 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
   const modelSpot = useRef<SpotLight>(null)
   const photoSpot = useRef<SpotLight>(null)
   const targets = useMemo(() => [new Object3D(), new Object3D()], [])
+  const plinthX = fx + layout.plinth.x
+  const plinthZ = fz + layout.plinth.z
+  const photoX = fx + layout.photo.x
+  const photoY = fy + layout.photo.y
+  const photoZ = fz + layout.photo.z
   useLayoutEffect(() => {
-    targets[0].position.set(fx + layout.plinth.x, top + 0.4, fz + layout.plinth.z)
-    targets[1].position.set(fx + layout.photo.x, fy + layout.photo.y, fz + layout.photo.z)
+    targets[0].position.set(plinthX, top + 0.4, plinthZ)
+    targets[1].position.set(photoX, photoY, photoZ)
     for (const target of targets) target.updateMatrixWorld()
     if (modelSpot.current) modelSpot.current.target = targets[0]
     if (photoSpot.current) photoSpot.current.target = targets[1]
-  }, [targets, fx, fy, fz, top, layout.plinth.x, layout.plinth.z, layout.photo.x, layout.photo.y, layout.photo.z])
+  }, [targets, top, plinthX, plinthZ, photoX, photoY, photoZ])
 
   useFrame((_, delta) => {
     const s = state.current
@@ -238,46 +276,49 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
     if (!grab.current && !live.reducedMotion && !live.debug) s.yaw += SPIN * dt
     if (spinner.current) spinner.current.rotation.y = s.yaw
 
+    // The photo: the print takes a shape between the two photos' own, the mount and moulding follow it, and the
+    // shader blends one photo into the next inside it. All in this one frame callback, so the sizes never lag.
+    const base = Math.floor(s.position)
+    const shift = s.position - base
+    const a = photos[wrapIndex(base, count)]
+    const b = photos[wrapIndex(base + 1, count)]
+    const box = layout.photo
+    const fitted = (aspect: number) => {
+      const w = Math.min(box.w, box.h * aspect)
+      return [w, w / aspect] as const
+    }
+    const [wa, ha] = fitted(a.aspect)
+    const [wb, hb] = fitted(b.aspect)
+    const w = MathUtils.lerp(wa, wb, shift)
+    const h = MathUtils.lerp(ha, hb, shift)
+    print.uniforms.mapA.value = a.texture
+    print.uniforms.mapB.value = b.texture
+    containFit(a.aspect, w / h, print.uniforms.fitA.value)
+    containFit(b.aspect, w / h, print.uniforms.fitB.value)
+    print.uniforms.shift.value = shift
+    printMesh.current?.scale.set(w, h, 1)
+    mountMesh.current?.scale.set(w + MOUNT * 2, h + MOUNT * 2, 1)
+    mouldingMesh.current?.scale.set(w + (MOUNT + MOULDING) * 2, h + (MOUNT + MOULDING) * 2, 1)
+
+    // The models: the one in front stands on the plate; going to the next, the old one sinks into the plinth during
+    // the first half of the change and the new one rises during the second, so they never pass through each other.
     for (let i = 0; i < count; i++) {
-      // 1 for the slide in front, falling to 0 one slide away.
+      const model = modelGroups.current[i]
+      if (!model) continue
       const near = MathUtils.clamp(1 - Math.abs(ringDistance(s.position, i, count)), 0, 1)
-      const piece = pieces[i]
-      const photo = photoMeshes.current[i]
-      if (piece && photo) {
-        const fade = near * s.power
-        piece.photo.opacity = fade
-        piece.frame.opacity = fade
-        piece.mount.opacity = fade
-        photo.visible = fade > 0.002
-        // The print fits the frame's box, keeping its own shape.
-        const box = layout.photo
-        const w = Math.min(box.w, box.h * piece.aspect)
-        const h = w / piece.aspect
-        photo.scale.set(w, h, 1)
-      }
-      const model = modelMeshes.current[i]
-      if (model) {
-        // The model in front stands on the plinth; the others have sunk into it, scaled down.
-        const rise = MathUtils.smoothstep(near, 0.15, 1)
-        model.visible = rise > 0.002
-        model.scale.setScalar(Math.max(0.001, rise))
-        model.position.y = (rise - 1) * 0.35
-      }
+      const rise = MathUtils.smoothstep(near, 0.5, 1)
+      model.visible = rise > 0.002
+      model.scale.setScalar(Math.max(0.001, rise))
+      model.position.y = BASE.height + (rise - 1) * 0.3
     }
   })
-
-  const plinthX = fx + layout.plinth.x
-  const plinthZ = fz + layout.plinth.z
-  const photoX = fx + layout.photo.x
-  const photoY = fy + layout.photo.y
-  const photoZ = fz + layout.photo.z
 
   return (
     <>
       <spotLight
         ref={modelSpot}
-        position={[plinthX + 0.8, fy + room.size[1] - 0.4, plinthZ + 3.2]}
-        angle={0.32}
+        position={[plinthX + 1.2, fy + room.size[1] - 0.4, plinthZ + 2.6]}
+        angle={0.3}
         penumbra={0.7}
         decay={1.4}
         distance={0}
@@ -285,31 +326,39 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
       />
       <spotLight
         ref={photoSpot}
-        position={[photoX, fy + room.size[1] - 0.4, photoZ + 4.5]}
-        angle={0.42}
+        position={[photoX, fy + room.size[1] - 0.4, photoZ + 5]}
+        angle={0.55}
         penumbra={0.6}
         decay={1.4}
         distance={0}
         intensity={0}
       />
       <group ref={group} visible={false}>
-        <mesh position={[plinthX, fy + PLINTH.height / 2, plinthZ]} material={plinthMaterial} castShadow receiveShadow>
-          <boxGeometry args={[PLINTH.width, PLINTH.height, PLINTH.width]} />
+        <mesh position={[plinthX, fy + layout.plinth.h / 2, plinthZ]} material={plinthMaterial} castShadow receiveShadow>
+          <boxGeometry args={[PLINTH_WIDTH, layout.plinth.h, PLINTH_WIDTH]} />
         </mesh>
+        {/* The turntable: a round dark plate with a soft shadow on it, and the models; it turns as one. */}
         <group ref={spinner} position={[plinthX, top, plinthZ]}>
+          <mesh position={[0, BASE.height / 2, 0]} material={finishes.base}>
+            <cylinderGeometry args={[BASE.width / 2, BASE.width / 2, BASE.height, 64]} />
+          </mesh>
+          <mesh position={[0, BASE.height + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={finishes.shadow}>
+            <planeGeometry args={[FIT.across * 1.05, FIT.across * 0.75]} />
+          </mesh>
           {models.map(
-            (geometry, i) =>
-              geometry && (
-                <mesh
+            (parts, i) =>
+              parts && (
+                <group
                   key={recordings[i].id}
-                  ref={(mesh) => {
-                    modelMeshes.current[i] = mesh
+                  ref={(item) => {
+                    modelGroups.current[i] = item
                   }}
-                  geometry={geometry}
-                  material={plaster}
-                  castShadow
                   visible={false}
-                />
+                >
+                  {parts.map((part) => (
+                    <mesh key={part.finish} geometry={part.geometry} material={finishes[part.finish]} castShadow />
+                  ))}
+                </group>
               ),
           )}
         </group>
@@ -323,53 +372,26 @@ export function ModelExhibit({ room, index }: { room: RoomSpec; index: number })
         >
           <boxGeometry args={[FIT.across + 0.1, FIT.height, FIT.across + 0.1]} />
         </mesh>
-        {pieces.map((piece, i) => (
-          // A unit-sized print, scaled each frame to its photo's shape; the mount and moulding scale with it.
-          <group
-            key={piece.id}
-            ref={(item) => {
-              photoMeshes.current[i] = item
-            }}
-            position={[photoX, photoY, photoZ]}
-            visible={false}
+        {/* The photo: moulding, mount and print, each a unit plane scaled every frame. */}
+        <group position={[photoX, photoY, photoZ]}>
+          <mesh ref={mouldingMesh} position={[0, 0, 0.01]} material={mouldingMaterial}>
+            <planeGeometry args={[1, 1]} />
+          </mesh>
+          <mesh ref={mountMesh} position={[0, 0, 0.025]} material={mountMaterial}>
+            <planeGeometry args={[1, 1]} />
+          </mesh>
+          <mesh
+            ref={printMesh}
+            position={[0, 0, 0.04]}
+            material={print.material}
+            onClick={clickPhoto}
+            onPointerOver={() => (hover.current = 'photo')}
+            onPointerOut={() => (hover.current = null)}
           >
-            <mesh position={[0, 0, 0.03]} material={piece.photo} renderOrder={3} onClick={clickPhoto}
-              onPointerOver={() => (hover.current = 'photo')}
-              onPointerOut={() => (hover.current = null)}
-            >
-              <planeGeometry args={[1, 1]} />
-            </mesh>
-            <Frame mount={piece.mount} frame={piece.frame} />
-          </group>
-        ))}
+            <planeGeometry args={[1, 1]} />
+          </mesh>
+        </group>
       </group>
-    </>
-  )
-}
-
-/**
- * The mount and the moulding behind a unit print. The group is scaled to the print, so they are drawn as thin
- * borders that keep their width: each frame the parent's scale is divided out of their size.
- */
-function Frame({ mount, frame }: { mount: MeshStandardMaterial; frame: MeshStandardMaterial }) {
-  const back = useRef<Mesh>(null)
-  const edge = useRef<Mesh>(null)
-  useFrame(() => {
-    const parent = back.current?.parent
-    if (!parent || !back.current || !edge.current) return
-    const sx = parent.scale.x
-    const sy = parent.scale.y
-    back.current.scale.set(1 + (MOUNT * 2) / sx, 1 + (MOUNT * 2) / sy, 1)
-    edge.current.scale.set(1 + ((MOUNT + MOULDING) * 2) / sx, 1 + ((MOUNT + MOULDING) * 2) / sy, 1)
-  })
-  return (
-    <>
-      <mesh ref={back} position={[0, 0, 0.02]} material={mount} renderOrder={2}>
-        <planeGeometry args={[1, 1]} />
-      </mesh>
-      <mesh ref={edge} position={[0, 0, 0.01]} material={frame} renderOrder={1}>
-        <planeGeometry args={[1, 1]} />
-      </mesh>
     </>
   )
 }

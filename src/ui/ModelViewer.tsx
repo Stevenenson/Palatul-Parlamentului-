@@ -4,11 +4,11 @@ import { MeshStandardMaterial } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { RoomSpec } from '../content/rooms'
 import type { PlasterModel } from '../content/models'
-import { buildPlasterModel, createPlasterMaterial, FIT } from '../three/rooms/plasterModels'
+import { BASE, buildModel, createModelMaterials, FIT } from '../three/rooms/plasterModels'
 import { useTour } from '../state/tour'
 
 /**
- * A plaster model of the 1:1 models room, full size: its own small 3D scene in a dialog, the model on the top of its
+ * A model of the 1:1 models room, full size: its own small 3D scene in a dialog, the model on the top of its
  * plinth. Drag to turn it all the way round, scroll or pinch to come closer, right-drag or two fingers to move it.
  * It opens from a click on the model in the room or from the card's 3D button (`modelView` in the store); while it
  * is open the tour's scene stops drawing (`Scene`).
@@ -29,7 +29,7 @@ export function ModelViewer({ room }: { room: RoomSpec }) {
     <dialog
       ref={dialog}
       className="lightbox model-viewer"
-      aria-label={recording ? `Plaster model: ${recording.title}` : 'Plaster model'}
+      aria-label={recording ? `Model: ${recording.title}` : 'Model'}
       onClose={() => {
         if (useTour.getState().modelView === id) useTour.getState().set({ modelView: null })
       }}
@@ -52,8 +52,8 @@ export function ModelViewer({ room }: { room: RoomSpec }) {
             </Canvas>
           </div>
           <p className="lightbox__caption">
-            <strong>{recording.title}.</strong> A plaster model made for this site after the photo. Drag to turn it,
-            scroll or pinch to zoom, right-drag or two fingers to move it.
+            <strong>{recording.title}.</strong> A model made for this site after the photo; its colours are an
+            interpretation. Drag to turn it, scroll or pinch to zoom, right-drag or two fingers to move it.
           </p>
         </>
       )}
@@ -65,24 +65,40 @@ export function ModelViewer({ room }: { room: RoomSpec }) {
 }
 
 function ViewerScene({ model }: { model: PlasterModel }) {
-  const geometry = useMemo(() => buildPlasterModel(model), [model])
-  const plaster = useMemo(() => createPlasterMaterial(), [])
-  const plinth = useMemo(() => new MeshStandardMaterial({ color: '#e6e3dd', roughness: 0.93 }), [])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  const gl = useThree((three) => three.gl)
+  const parts = useMemo(() => buildModel(model), [model])
+  const finishes = useMemo(() => createModelMaterials(gl), [gl])
+  const plinth = useMemo(() => new MeshStandardMaterial({ color: '#ecebe8', roughness: 0.95 }), [])
   useEffect(
     () => () => {
-      plaster.dispose()
+      for (const part of parts) part.geometry.dispose()
+    },
+    [parts],
+  )
+  useEffect(
+    () => () => {
+      finishes.dispose()
       plinth.dispose()
     },
-    [plaster, plinth],
+    [finishes, plinth],
   )
   return (
     <>
-      <hemisphereLight args={['#fbf8f1', '#3a403d', 1.6]} />
+      <hemisphereLight args={['#fbf8f1', '#3a403d', 1.5]} />
       <directionalLight position={[2.5, 4, 3]} intensity={2.4} />
       <directionalLight position={[-3, 2, -2]} intensity={0.7} />
-      <mesh geometry={geometry} material={plaster} />
-      {/* The top of the plinth, sunk under the model. */}
+      <group position={[0, BASE.height, 0]}>
+        {parts.map((part) => (
+          <mesh key={part.finish} geometry={part.geometry} material={finishes[part.finish]} />
+        ))}
+      </group>
+      {/* The dark plate, its soft shadow, and the top of the white plinth under them. */}
+      <mesh position={[0, BASE.height / 2, 0]} material={finishes.base}>
+        <cylinderGeometry args={[BASE.width / 2, BASE.width / 2, BASE.height, 64]} />
+      </mesh>
+      <mesh position={[0, BASE.height + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={finishes.shadow}>
+        <planeGeometry args={[FIT.across * 1.05, FIT.across * 0.75]} />
+      </mesh>
       <mesh position={[0, -0.12, 0]} material={plinth}>
         <boxGeometry args={[0.95, 0.24, 0.95]} />
       </mesh>
