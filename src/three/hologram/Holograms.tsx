@@ -286,11 +286,11 @@ function Hologram({ room, index }: { room: RoomSpec; index: number }) {
 
 export function Holograms() {
 
-  // While the real 360° view covers the model, or the page is hidden, the frame loop that pauses the videos
-  // stops: pause them here, or the first hall's video keeps talking in the background.
+  // While a plaster model is open full size, or the page is hidden, the frame loop that pauses the videos stops:
+  // pause them here, or a hall's video keeps talking in the background.
   useEffect(() => {
     const unsubscribe = useTour.subscribe((s, before) => {
-      if (s.real !== null && before.real === null) pauseAllRecordings()
+      if (s.modelView !== null && before.modelView === null) pauseAllRecordings()
     })
     const onHidden = () => {
       if (document.hidden) pauseAllRecordings()

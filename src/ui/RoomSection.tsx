@@ -44,24 +44,6 @@ function HallSection({ room, index }: { room: RoomSpec; index: number }) {
       {/* Before the panel and the card, so the card's buttons stay the section's last stops for Tab. */}
       {exhibit && <ExhibitNav room={room} index={index} />}
       <div className="wrap room__grid">
-        {room.streetView && (
-          <div className="view">
-            <div className="segmented glass" role="group" aria-label={`View of the hall: ${room.name}`}>
-              <button type="button" aria-pressed="true">
-                Model
-              </button>
-              <button
-                type="button"
-                className="view__real"
-                aria-pressed="false"
-                onClick={() => useTour.getState().set({ real: index })}
-              >
-                Real hall 360°
-              </button>
-            </div>
-            <p className="view__note">The real images load from Google Street View.</p>
-          </div>
-        )}
         <article className="panel">
           <p className="panel__index">
             {room.virtual ? (

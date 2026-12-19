@@ -29,8 +29,7 @@ export function Footer({ page = 'tur' }: { page?: 'tur' | 'istorie' }) {
         <p className="footer__brand">Palace of the Parliament, 3D tour</p>
         <p>
           The model is schematic: the building’s proportions and the positions of the halls are approximate.
-          The test videos will be replaced with real ones. The real 360° views are Google Street View
-          panoramas, shown through Google’s embed; they are not copied into this site.
+          The test videos will be replaced with real ones.
         </p>
         <p>
           City model (buildings, trees, paths, parks, water): map data ©{' '}

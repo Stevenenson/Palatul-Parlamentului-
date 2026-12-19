@@ -64,14 +64,6 @@ export function MapSection() {
                         </span>
                         <span className="legend__name">
                           {room.name}
-                          {room.streetView && (
-                            <span
-                              className="badge"
-                              title="Has a real 360° view"
-                            >
-                              360°
-                            </span>
-                          )}
                         </span>
                         <span className="legend__note">{room.note}</span>
                       </a>

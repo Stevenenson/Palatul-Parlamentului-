@@ -49,8 +49,6 @@ export const live = {
   reducedMotion: false,
   /** Pagina a fost deschisă cu `?debug`: fără legănare, ca două capturi la fel să iasă identice. */
   debug: false,
-  /** Următorul `popstate` vine din închiderea foii 360° și nu trebuie să mute turul. */
-  skipPop: false,
   /** Cadre desenate de la pornire; scripturile de test așteaptă după el. */
   frames: 0,
 }
@@ -75,8 +73,6 @@ type TourState = {
   paused: boolean
   /** Sala evidențiată pe hartă (cursorul e pe pinul sau pe rândul ei din legendă). */
   hoverRoom: number | null
-  /** Sala a cărei vedere reală 360° e deschisă (indice în `ROOMS`), altfel `null`. */
-  real: number | null
   /** A photo (recording id) to open full size: set by a click on the print already in focus, read by its card. */
   fullRequest: string | null
   /** The plaster model (recording id) open in the full-size 3D viewer (`ui/ModelViewer.tsx`), or `null`. */
@@ -110,7 +106,6 @@ export const useTour = create<TourStore>((set) => ({
   muted: true,
   paused: false,
   hoverRoom: null,
-  real: null,
   fullRequest: null,
   modelView: null,
   built: false,

@@ -8,7 +8,7 @@ import { ZOOM_STEP, zoomBy } from '../state/zoom'
  */
 export function ZoomControl() {
   const kind = useTour((s) => STOP_LIST[s.stop].kind)
-  const usable = useTour((s) => s.scene === 'ready' && s.settled && !s.flying && s.real === null)
+  const usable = useTour((s) => s.scene === 'ready' && s.settled && !s.flying)
   const hidden = kind === 'room' || !usable
 
   return (

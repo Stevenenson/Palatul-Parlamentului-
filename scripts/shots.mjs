@@ -16,9 +16,8 @@ const VIEWPORTS = [
 
 /** Poziții între două opriri, ca să se vadă și drumul camerei (0–1: the time journey, then today → the halls). */
 const TRANSITS = [0.25, 0.5, 0.75, 1.5, 2.5, 3.5, 4.5, 6.5]
-/** Stops with a fixed role in the captures: the palace, and the first hall (it has a real 360° view). */
+/** The palace stop, also captured from the front. */
 const PALACE = 2
-const GALLERY = 3
 
 await mkdir(outDir, { recursive: true })
 const site = await startSite()
@@ -54,19 +53,6 @@ try {
       const file = `${viewport.name}-${i}-${info.ids[i]}.png`
       await page.screenshot({ path: path.join(outDir, file) })
       console.log(`  ${file}`)
-    }
-
-    // Foaia „Sala reală 360°”, cu un cadru local în locul celui Google.
-    const real = page.locator('.view__real').first()
-    if ((await real.count()) > 0) {
-      await page.evaluate((y) => window.scrollTo(0, y), info.anchors[GALLERY])
-      await waitForCamera(page)
-      await real.click()
-      await page.waitForSelector('dialog.real[open] iframe')
-      await page.waitForTimeout(700)
-      await page.screenshot({ path: path.join(outDir, `${viewport.name}-360.png`) })
-      console.log(`  ${viewport.name}-360.png`)
-      await page.keyboard.press('Escape')
     }
 
     if (viewport.transits) {

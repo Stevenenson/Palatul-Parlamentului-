@@ -6,8 +6,8 @@
 export const recordingVideos = new Map<string, HTMLVideoElement>()
 
 /**
- * Pauses every hall video. Used when the 3D scene stops drawing (the real 360° view is open, or the page is
- * hidden): the hologram's own frame loop, which normally pauses them, does not run then.
+ * Pauses every hall video. Used when the 3D scene stops drawing (a plaster model is open full size, or the page
+ * is hidden): the hologram's own frame loop, which normally pauses them, does not run then.
  */
 export function pauseAllRecordings() {
   for (const video of recordingVideos.values()) if (!video.paused) video.pause()

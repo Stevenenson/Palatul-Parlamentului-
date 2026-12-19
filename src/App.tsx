@@ -7,7 +7,6 @@ import { ChurchPanel } from "./ui/ChurchPanel";
 import { Footer } from "./ui/Footer";
 import { Hero, PalaceSection, PastSection } from "./ui/Hero";
 import { MapSection } from "./ui/MapSection";
-import { RealRoom } from "./ui/RealRoom";
 import { RoomSection } from "./ui/RoomSection";
 import { SceneBoundary } from "./ui/SceneBoundary";
 import { StopNav } from "./ui/StopNav";
@@ -76,7 +75,6 @@ export function App() {
       <Footer />
       <StopNav />
       <ZoomControl />
-      <RealRoom />
       <ChurchPanel />
     </>
   );

@@ -279,7 +279,7 @@ export function initDirector(): () => void {
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
     if (isTyping(event.target)) return
-    // O casetă deschisă (filmare mare, sala reală 360°) ține tastele pentru ea.
+    // An open dialog (a video, photo or model full size) keeps the keys.
     if (document.querySelector('dialog[open]')) return
     let step = 0
     if (event.key === 'ArrowDown' || event.key === 'PageDown') step = 1
@@ -330,11 +330,6 @@ export function initDirector(): () => void {
   }
 
   const onPopState = () => {
-    // Înapoi cu foaia 360° deschisă doar o închide; turul rămâne în sala lui.
-    if (live.skipPop || useTour.getState().real !== null) {
-      live.skipPop = false
-      return
-    }
     const i = stopOrToday(stopFromHash())
     travel(i, sections[i].top)
   }

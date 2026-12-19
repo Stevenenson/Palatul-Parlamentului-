@@ -553,45 +553,9 @@ try {
     await page.waitForFunction((n) => window.__tour.live.frames > n + 2, before, { timeout: 5000 })
   })
 
-  await check('sala reală 360° se deschide doar la cerere și oprește macheta', async () => {
-    await page.evaluate((y) => window.scrollTo(0, y), anchors[GALLERY])
-    await waitForCamera(page)
-    const withView = await page.evaluate(() =>
-      [...document.querySelectorAll('main > section.room')].filter((s) => s.querySelector('.view__real')).map((s) => s.id),
-    )
-    expect(withView.includes('galeria-de-onoare'), 'galeria nu are butonul 360°')
-    expect(!withView.includes('sala-unirii'), 'Sala Unirii are buton 360° fără să aibă panoramă')
-    expect(google.length === 0, `pagina a cerut ${google.length} adrese Google înainte de clic: ${google[0]}`)
-    expect((await page.locator('iframe').count()) === 0, 'cadrul există înainte de clic')
-    await page.click('#galeria-de-onoare .view__real')
-    await page.waitForSelector('dialog.real[open] iframe', { timeout: 3000 })
-    const src = await page.getAttribute('dialog.real iframe', 'src')
-    expect(src.startsWith('https://www.google.com/maps/embed'), `cadrul are adresa ${src}`)
-    expect(src.includes('14eTnatAqjBDRpLrMDlVdg'), 'adresa cadrului nu are panorama galeriei')
-    const before = await page.evaluate(() => window.__tour.live.frames)
-    await page.waitForTimeout(500)
-    const drawn = (await page.evaluate(() => window.__tour.live.frames)) - before
-    expect(drawn <= 1, `scena a mai desenat ${drawn} cadre sub foaia 360°`)
-    await page.click('dialog.real .icon-btn[aria-label="Next video"]')
-    expect((await count('galeria-de-onoare')) === 'Video 3 of 3', `filmarea din sală e „${await count('galeria-de-onoare')}”`)
-    const y = await page.evaluate(() => window.scrollY)
-    await page.keyboard.press('ArrowDown')
-    await page.waitForTimeout(300)
-    expect(Math.abs((await page.evaluate(() => window.scrollY)) - y) < 2, 'săgeata jos a mișcat pagina de sub foaie')
-    await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !document.querySelector('dialog.real[open]'), null, { timeout: 3000 })
-    const focused = await page.evaluate(() => document.activeElement?.className)
-    expect(String(focused).includes('view__real'), `focusul a rămas pe „${focused}”`)
-    // Butonul Înapoi închide foaia și lasă turul în aceeași sală.
-    await page.waitForTimeout(300)
-    await page.click('#galeria-de-onoare .view__real')
-    await page.waitForSelector('dialog.real[open] iframe', { timeout: 3000 })
-    await page.goBack()
-    await page.waitForFunction(() => !document.querySelector('dialog.real[open]'), null, { timeout: 3000 })
-    await page.waitForTimeout(600)
-    expect(Math.abs((await page.evaluate(() => window.scrollY)) - anchors[GALLERY]) < 2, 'Înapoi a mutat turul din sală')
-    const again = await page.evaluate(() => window.__tour.live.frames)
-    await page.waitForFunction((n) => window.__tour.live.frames > n + 4, again, { timeout: 5000 })
+  await check('the tour has no 360° view and never contacts Google', async () => {
+    expect((await page.locator('.view__real, dialog.real, .legend .badge').count()) === 0, 'a 360° control is still on the page')
+    expect(google.length === 0, `requests to Google: ${google.slice(0, 2).join(', ')}`)
   })
 
   await check('fiecare pin de pe hartă duce în sala lui', async () => {
@@ -713,15 +677,6 @@ try {
       null,
       { timeout: 5000 },
     )
-  })
-
-  await check('pe telefon, în foaia 360° săgețile filmării se văd fără derulare', async () => {
-    await phone.page.click('#galeria-de-onoare .view__real')
-    await phone.page.waitForSelector('dialog.real[open] iframe', { timeout: 3000 })
-    const box = await phone.page.locator('dialog.real .icon-btn[aria-label="Next video"]').boundingBox()
-    expect(box && box.y >= 0 && box.y + box.height <= 844, `săgeata e la y=${box?.y}`)
-    await phone.page.goBack()
-    await phone.page.waitForFunction(() => !document.querySelector('dialog.real[open]'), null, { timeout: 3000 })
   })
 
   await check('pe telefon, nimic nu iese în lateral', async () => {
@@ -955,27 +910,6 @@ try {
   await browser.close()
   await site.close()
 }
-
-// Citirea linkurilor Arts & Culture, verificată direct pe modul.
-const { fromArtsLink, artsView } = await import('../src/content/streetView.ts')
-const base = 'https://artsandculture.google.com/streetview/x/zQEC7KIv69LFug'
-await check('fromArtsLink citește panorama, direcția și varianta împachetată „CAIS”', async () => {
-  const plain = fromArtsLink(`${base}?sv_lng=26.08&sv_lat=44.42&sv_h=94.72&sv_p=-4.15&sv_pid=2yqLqyAzT6SFvYy_IOh52A&sv_z=0.30l`)
-  expect(plain.pano === '2yqLqyAzT6SFvYy_IOh52A' && plain.heading === 94.72 && plain.pitch === -4.15, JSON.stringify(plain))
-  const wrapped = fromArtsLink(`${base}?sv_pid=CAISFnpUaG5MZzloYm1HVkJoTEJkLXV1amc%3D&sv_h=1`)
-  expect(wrapped.pano === 'zThnLg9hbmGVBhLBd-uujg', `varianta CAIS a dat „${wrapped.pano}”`)
-  let message = ''
-  try {
-    fromArtsLink('artsandculture.google.com/streetview/x')
-  } catch (error) {
-    message = error.message
-  }
-  expect(message.includes('https://'), `un link fără https:// a dat „${message}”`)
-  const warn = console.warn
-  console.warn = () => {}
-  expect(artsView(`${base}?sv_h=1`) === undefined, 'un link fără sv_pid nu a fost respins')
-  console.warn = warn
-})
 
 let failed = 0
 for (const result of results) {
