@@ -23,7 +23,7 @@ export type ModelPiece = {
   file: string
   /** What the photo shows, read from the photo. */
   photo: string
-  /** Where the photo comes from, as far as it is known. */
+  /** Where the photo comes from, as far as it is known; empty while it is not (the card then shows nothing). */
   credit: string
 }
 
@@ -36,7 +36,7 @@ export const MODEL_PIECES: ModelPiece[] = [
     file: 'balustrada.jpg',
     photo:
       'In the photo: a stretch of balustrade, with turned balusters under a heavy rail, stands on a wooden platform in the open; bulldozers and site huts behind it.',
-    credit: 'Source to be added',
+    credit: '',
   },
   {
     id: 'coloanele',
@@ -45,7 +45,7 @@ export const MODEL_PIECES: ModelPiece[] = [
     file: 'coloanele.jpg',
     photo:
       'In the photo: two columns with Corinthian capitals carry a moulded beam with a row of dentils, and the ceiling curves up above it; scaffolding and tall windows around.',
-    credit: 'Source to be added',
+    credit: '',
   },
   {
     id: 'arcul',
@@ -54,7 +54,7 @@ export const MODEL_PIECES: ModelPiece[] = [
     file: 'arcul.jpg',
     photo:
       'In the photo: a full-size arch with a decorated soffit (rosettes and a grid of panels) spans a hall still in scaffolding; workers stand below it.',
-    credit: 'Source to be added',
+    credit: '',
   },
 ]
 

@@ -130,7 +130,8 @@ export function ConstructionSite({ room, index }: { room: RoomSpec; index: numbe
       <dialog ref={dialog} className="lightbox" aria-label={`Photo of stage ${stage + 1}, ${room.name}`} onClose={() => setOpen(false)}>
         {open && <img src={image.photo} alt={current.photo} />}
         <p className="lightbox__caption">
-          {current.photo} {current.credit}.
+          {current.photo}
+          {current.credit && ` ${current.credit}.`}
         </p>
         <form method="dialog" className="lightbox__bar">
           <button className="btn btn--primary">Close the photo</button>

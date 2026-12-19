@@ -21,7 +21,7 @@ export type ConstructionStage = {
   model: string
   /** What the archive photo shows, read from the photo. */
   photo: string
-  /** Where the photo comes from, as far as it is known. */
+  /** Where the photo comes from, as far as it is known; empty while it is not (nothing is shown then). */
   credit: string
   /** A close-up of the model that goes with this stage. */
   detail?: { src: string; alt: string; caption: string }
@@ -32,19 +32,19 @@ export const CONSTRUCTION_STAGES: ConstructionStage[] = [
     id: 'schita',
     model: 'The palace is still only a drawing: its volumes stand as blue lines over the plan, while the ground is dug.',
     photo: 'In the photo: five people walk across a concrete roof on the site; behind them a tower crane, and more cranes over the city.',
-    credit: 'Source to be added (a still from archive footage, captioned “arhivă”)',
+    credit: 'Archive footage (captioned “arhivă” on the photo)',
   },
   {
     id: 'structura',
     model: 'The terraces are poured and a concrete frame rises over the whole footprint of the palace.',
     photo: 'In the photo: workers walk across the site; behind them the wings already stand, with cranes.',
-    credit: 'Source to be added',
+    credit: '',
   },
   {
     id: 'corpul',
     model: 'The lower floors are closed in, the upper ones are framed, and scaffolding covers the front.',
     photo: 'In the photo: the centre of the palace in scaffolding, with cranes on both sides.',
-    credit: 'Source to be added',
+    credit: '',
   },
   {
     id: 'vizita',
