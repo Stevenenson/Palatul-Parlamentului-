@@ -34,8 +34,8 @@ export const CONSTRUCTION_STAGES: ConstructionStage[] = [
     id: 'schita',
     title: 'The sketch',
     model: 'The palace is still only a drawing: its volumes stand as blue lines over the plan, while the ground is dug.',
-    photo: 'In the photo: a scale model of the palace, seen from the front.',
-    credit: 'Source to be added',
+    photo: 'In the photo: five people walk across a concrete roof on the site; behind them a tower crane, and more cranes over the city.',
+    credit: 'Source to be added (a still from archive footage, captioned “arhivă”)',
   },
   {
     id: 'structura',

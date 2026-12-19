@@ -14,7 +14,7 @@ from mathutils import Vector
 
 ROOT = os.environ.get('PP_ROOT', os.path.expanduser('~/PP - L'))  # the project folder
 # Stage 4 holds the photo of the leadership visiting the site (Picture14): the same visit is staged on a crane.
-PHOTOS = ['Picture11.jpg', 'Picture12.jpg', 'Picture13.jpg', 'Picture14.jpg', 'Picture10.jpg']
+PHOTOS = ['Picture6.jpg', 'Picture12.jpg', 'Picture13.jpg', 'Picture14.jpg', 'Picture10.jpg']
 
 S = 0.01            # 1 m of the palace = 1 cm in the scene (1:100)
 Z0 = 0.004          # top of the drawing sheet
